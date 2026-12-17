@@ -50,32 +50,32 @@
  },
  "calibration_check": {
   "n": 2129,
-  "mean_psum_top5": 0.3799,
+  "mean_psum_top5": 0.379,
   "actual_top5_rate": 0.3673,
   "by_tercile": [
    {
     "tercile": 1,
     "n": 710,
-    "psum_min": 0.0484,
-    "psum_max": 0.2956,
-    "mean_psum_top5": 0.2152,
-    "actual_top5_rate": 0.2183
+    "psum_min": 0.0513,
+    "psum_max": 0.2936,
+    "mean_psum_top5": 0.2158,
+    "actual_top5_rate": 0.2197
    },
    {
     "tercile": 2,
     "n": 709,
-    "psum_min": 0.2956,
-    "psum_max": 0.4344,
-    "mean_psum_top5": 0.3637,
-    "actual_top5_rate": 0.3315
+    "psum_min": 0.2938,
+    "psum_max": 0.4362,
+    "mean_psum_top5": 0.3625,
+    "actual_top5_rate": 0.3427
    },
    {
     "tercile": 3,
     "n": 710,
-    "psum_min": 0.4346,
-    "psum_max": 0.8897,
-    "mean_psum_top5": 0.5609,
-    "actual_top5_rate": 0.5521
+    "psum_min": 0.4362,
+    "psum_max": 0.8703,
+    "mean_psum_top5": 0.5588,
+    "actual_top5_rate": 0.5394
    }
   ]
  },
@@ -94,5 +94,12 @@
   "2026-04-01",
   "2026-07-01",
   "2026-10-01"
- ]
+ ],
+ "calibration_fit": {
+  "inputs": "notice",
+  "quarter": "2025-10-01",
+  "queries": 4957,
+  "pairs": 1268861,
+  "winner_in_candidates": 0.7823
+ }
 }

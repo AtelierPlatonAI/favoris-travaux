@@ -35,7 +35,7 @@ export function Home({ meta, dept }: { meta: Meta | null; dept: string | null })
               <p className="hero-figures">
                 <span className="mono strong">{int(meta.open_tenders)}</span> appels d'offres ouverts,{' '}
                 <span className="mono strong">{int(meta.open_lots)}</span> lots. Mis à jour le{' '}
-                <time className="mono" dateTime={meta.generated_at}>
+                <time dateTime={meta.generated_at}>
                   {day(meta.generated_at)}
                 </time>
                 .

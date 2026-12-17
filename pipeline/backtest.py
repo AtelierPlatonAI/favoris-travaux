@@ -4,6 +4,7 @@ Run from the repository root:
     python -m pipeline.backtest --val-only    # stop after the validation quarter
     python -m pipeline.backtest               # also the test, then write models/*
     python -m pipeline.backtest --smoke       # CPU only: build a val block of 200 queries and print the time
+    python -m pipeline.backtest --recalibrate # saved model, fit the calibration again and check it on the test
 
 Same computation as `research/predict.py --cand=wide --only-full`.
 """
@@ -94,12 +95,19 @@ def tab(r, cols=("incumbent", "full")):
 
 
 # ---------------------------------------------------------------- notice inputs (queries linked to a BOAMP notice)
-def notice_queries(eng: Engine, names=("ref",)):
-    """Linked contracts as queries carrying the notice title and CPV, and no amount. Returns (view, a)."""
+def notice_queries(eng: Engine, names=("ref",), quarter: str | None = None):
+    """Linked contracts as queries carrying the notice title and CPV, and no amount. Returns (view, a).
+
+    With `quarter`, only the contracts notified in that quarter whose lot is identified are kept.
+    """
     bt = DATA_DIR / "backtest"
     a = pd.concat([pd.read_parquet(bt / f"{n}_tenders.parquet") for n in names], ignore_index=True)
     em = np.concatenate([np.load(bt / f"{n}_emb.npy") for n in names])
     keep = ~a.duplicated("tid").values  # first file wins when a contract is linked twice
+    if quarter is not None:
+        start = pd.Timestamp(quarter)
+        dates = pd.DatetimeIndex(eng.df["date"].reindex(a["tid"].values).values)
+        keep &= (dates >= start) & (dates < start + pd.DateOffset(months=3)) & (a["rule"] != "ambiguous").values
     a, em = a[keep].reset_index(drop=True), em[keep]
     a["new_title"] = eng.register_titles(a["full"].tolist(), em)
     view = eng.df[QUERY_COLUMNS[1:-1] + ["f", "date", "competitive"]].copy()
@@ -212,6 +220,19 @@ def fit_calibration(P: pd.DataFrame, scores: np.ndarray) -> dict:
     return {"x": [float(v) for v in iso.X_thresholds_], "y": [float(v) for v in iso.y_thresholds_]}
 
 
+def notice_calibration(eng: Engine, model, num_iteration=None) -> tuple[dict, dict]:
+    """Calibration fitted on the val contracts linked to a BOAMP notice (lot identified), with the notice title
+    and CPV: the inputs the site scores. Every pair is kept, also when the winner is not a candidate."""
+    view, a = notice_queries(eng, ("trainref", "trainalt"), quarter=VALID_Q[0])
+    P, _ = block(eng, VALID_Q[0], view=view, tids=set(a["tid"]))
+    cal = fit_calibration(P, model.predict(P[FEATURES], num_iteration=num_iteration))
+    n = int(P["tid"].nunique())
+    fit = {"inputs": "notice", "quarter": VALID_Q[0], "queries": n, "pairs": int(len(P)),
+           "winner_in_candidates": round(float(P["y"].sum() / n), 4)}
+    log("calibration fit", json.dumps(fit))
+    return cal, fit
+
+
 def calibration_check(P: pd.DataFrame, scores: np.ndarray, cal: dict, queries: np.ndarray) -> dict:
     """Mean sum of the calibrated probabilities of the 5 first firms, against the real top 5 rate."""
     p = apply_calibration(softmax_share(P["tid"].values, scores), np.asarray(cal["x"]), np.asarray(cal["y"]))
@@ -243,9 +264,31 @@ def smoke():
         round(float(P["y"].sum() / len(T)), 3), "| block time", round(time.time() - t, 1), "s")
 
 
+def recalibrate():
+    """Fit the calibration again with the saved model, without training: writes calibration.json and metrics.json."""
+    eng = Engine()
+    model = load_model()
+    cal, cal_fit = notice_calibration(eng, model)
+    view, a = notice_queries(eng)
+    tids = set(a["tid"])
+    pn = pd.concat([block(eng, q, view=view, tids=tids)[0] for q in TEST_Q if len(quarter_queries(eng, q, view, tids))],
+                   ignore_index=True)
+    clear_tids = a.loc[a["rule"] != "ambiguous", "tid"].values
+    pn = pn[pn["tid"].isin(clear_tids)]
+    check = calibration_check(pn, model.predict(pn[FEATURES]), cal, clear_tids)
+    log("calibration", json.dumps(check))
+    (MODELS_DIR / "calibration.json").write_text(json.dumps(cal))
+    metrics = json.loads((MODELS_DIR / "metrics.json").read_text())
+    metrics["calibration_fit"], metrics["calibration_check"] = cal_fit, check
+    (MODELS_DIR / "metrics.json").write_text(json.dumps(metrics, indent=1, ensure_ascii=False))
+    log("done")
+
+
 def main():
     if "--smoke" in sys.argv:
         return smoke()
+    if "--recalibrate" in sys.argv:
+        return recalibrate()
     val_only = "--val-only" in sys.argv
     eng = Engine()
     log("contracts", len(eng.df), "| titles", eng.X.shape, "| device", eng.dev)
@@ -270,7 +313,6 @@ def main():
     if val_only:
         return
 
-    cal = fit_calibration(val_award, val_scores)
     del val_award, valid
 
     # ---- test, award inputs
@@ -298,10 +340,7 @@ def main():
     res["notice_lot_identified"] = {"n": int(len(rc)), "winner_in_candidates": round(float(rc["full"].notna().mean()), 4)} | tab(rc)
     log("notice", json.dumps(res["notice_lot_identified"]))
 
-    # ---- calibration check on the test (notice inputs, lot identified)
     pc = pn["tid"].isin(clear_tids).values
-    res["calibration_check"] = calibration_check(pn[pc], sn[pc], cal, clear_tids)
-    log("calibration", json.dumps(res["calibration_check"]))
 
     # ---- cases for the site
     link = link_notices(a[a["rule"] != "ambiguous"].reset_index(drop=True), eng.df)
@@ -324,13 +363,20 @@ def main():
                       "rank": int(win_pos[tid]) + 1 if tid in win_pos else None})
     log("cases", len(cases), "| without notice id", sum(c["id"] is None for c in cases))
 
+    # ---- calibration: fitted on the val with notice inputs, checked on the test (notice inputs, lot identified).
+    # Done last, so that the random tie-breaks of the blocks above do not move.
+    cal, cal_fit = notice_calibration(eng, model, best)
+    res["calibration_check"] = calibration_check(pn[pc], sn[pc], cal, clear_tids)
+    log("calibration", json.dumps(res["calibration_check"]))
+
     # ---- write
     MODELS_DIR.mkdir(exist_ok=True)
     model.save_model(str(MODELS_DIR / "model.txt"), num_iteration=best)
     (MODELS_DIR / "calibration.json").write_text(json.dumps(cal))
     metrics = {"val": res["val"], "test": res["test"], "test_notice_lot_identified": res["notice_lot_identified"],
                "incumbent_top5_notice": res["notice_lot_identified"]["incumbent"]["top5"],
-               "trees": res["trees"], "lgb_valid": lgb_valid, "calibration_check": res["calibration_check"],
+               "trees": res["trees"], "lgb_valid": lgb_valid, "calibration_fit": cal_fit,
+               "calibration_check": res["calibration_check"],
                "firms": int(eng.df["f"].nunique()), "contracts": int(len(eng.df)),
                "train_quarters": TRAIN_Q, "val_quarter": VALID_Q[0], "test_quarters": TEST_Q}
     (MODELS_DIR / "metrics.json").write_text(json.dumps(metrics, indent=1, ensure_ascii=False))
