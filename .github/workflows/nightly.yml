@@ -55,6 +55,8 @@ jobs:
           cache-dependency-path: site/package-lock.json
       - name: Build the site
         working-directory: site
+        env:
+          SITE_URL: https://atelierplatonai.github.io/favoris-travaux/
         run: |
           npm ci
           npm run build
