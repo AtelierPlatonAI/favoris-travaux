@@ -7,4 +7,3 @@ pyarrow
 scikit-learn
 scipy
 numpy
-requests
