@@ -1,6 +1,6 @@
 # Contract
 
-Shared decisions. Every worker follows this file; only the coordinator edits it.
+Shared decisions: data formats, engine API, conventions.
 
 ## What the project does
 
@@ -16,14 +16,12 @@ incumbent rule). `research/` is read-only reference code.
 
 - Code, identifiers and comments in English. Text shown on the site in French, with correct accents.
 - Never use an em dash or an en dash anywhere (code, comments, site text).
-- Python 3.12. Local interpreter with all dependencies: `/home/user/Projects/LinkedIn_posts/marches-travaux/.venv/bin/python`.
-- Heavy data is not in git. Locally it lives in `/home/user/Projects/favoris-travaux/data` (set `FAVORIS_DATA` to that
-  path when working from a worktree). Never write into that directory from a worker: copy what you need to a
-  scratch directory first, except where your task says otherwise.
-- Paths and constants come from `pipeline/config.py` (do not edit it; ask the coordinator).
+- Python 3.12, dependencies in `requirements.txt`.
+- Heavy data is not in git. It lives in `data/` at the repository root, downloaded from the `data` release
+  (set `FAVORIS_DATA` to use another directory).
+- Paths and constants come from `pipeline/config.py`.
 - Run modules from the repository root: `python -m pipeline.<module>`.
 - Outbound HTTP: generic User-Agent `favoris-travaux`, no personal data, timeouts and retries with backoff.
-- No commit trailer of any kind. Commit only on your own branch.
 
 ## Data files (in `DATA_DIR`)
 
@@ -128,15 +126,3 @@ Development fixtures carry `"sample": true` in `meta.json`; real pipeline output
 - `rank`: 1-based position of the real winner in the model's list, null when the winner was not in the candidate list.
   The winner is "found" when `rank` is 1 to 5. `favorites` holds the 5 first firms.
 - Cases are sorted by `awarded` descending.
-
-## Ownership
-
-| Path | Owner |
-|---|---|
-| `pipeline/config.py`, `CONTRACT.md`, `README.md`, `requirements.txt` | coordinator |
-| `pipeline/engine.py`, `pipeline/backtest.py`, `models/` | engine worker |
-| `pipeline/boamp.py`, `pipeline/names.py`, `pipeline/departments.py` | boamp worker |
-| `pipeline/history.py` | history worker |
-| `pipeline/live.py` | live worker |
-| `site/` | site worker |
-| `.github/` | ci worker |
