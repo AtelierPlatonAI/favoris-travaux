@@ -1,0 +1,2 @@
+{'downloaded': 6537, 'added': 0, 'new_titles': 0, 'last_notification': '2026-12-14', 'total': 617372}
+2026-12-17T23:39:34Z
