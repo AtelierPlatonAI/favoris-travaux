@@ -47,7 +47,7 @@ const html = `<!doctype html><html lang="fr"><head><meta charset="utf-8"><style>
 </div>
 <div class="panel">
   <div class="head"><div><div class="tag">Maître d'ouvrage</div><div class="buyer">Votre commune</div></div><div style="text-align:right"><div class="tag">Date limite</div><div class="date">29 janv.</div></div></div>
-  ${row('01', 'Gros œuvre', 'Entreprise A', 74, 37)}${row('02', 'Charpente', 'Entreprise B', 48, 24)}${row('03', 'Couverture', 'Entreprise C', 62, 31)}${row('04', 'Électricité', 'Entreprise D', 36, 18)}
+  ${row('01', 'Gros œuvre', 'Entreprise A', 34, 17)}${row('02', 'Charpente', 'Entreprise B', 18, 9)}${row('03', 'Couverture', 'Entreprise C', 44, 22)}${row('04', 'Électricité', 'Entreprise D', 24, 12)}
 </div>
 </body></html>`;
 
