@@ -80,6 +80,14 @@ All files are UTF-8, compact. Dates are ISO strings. SIREN are strings.
            "incumbent_top5": 0.197, "recall": 0.791, "firms": 51483, "contracts": 617372}}
 ```
 `departments` lists every department that has at least one open tender. Corsica uses the code "20".
+Development fixtures carry `"sample": true` in `meta.json`; real pipeline output never has this key.
+`site/public/data/` is not committed: the pipeline regenerates it.
+
+`tenders.json` (search index, every open tender of France, sorted by `deadline` ascending)
+```json
+[{"id": "26-122107", "dept": "44", "title": "Remplacement de la toiture du groupe scolaire", "buyer": "VILLE DE X",
+  "deadline": "2027-01-29T12:00:00+00:00", "lots": 1}]
+```
 
 `dept/<code>.json`
 ```json
