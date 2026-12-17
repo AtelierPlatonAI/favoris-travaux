@@ -73,12 +73,32 @@ def load_open_lots(today: datetime.date, notices_path: Path, data_dir: Path, sta
     stats["notices_recovered"] = lots.loc[lots["buyer_from_table"], "idweb"].nunique()
     stats["buyers_table"] = table
 
-    keep = (lots["buyer_siren"] != "") & (lots["dept"] != "NA") & (lots["deadline"] != "")
+    # A deadline earlier today is already closed: the download filter only looks at the day
+    now = pd.Timestamp(today, tz="UTC") if today != datetime.date.today() else pd.Timestamp.now(tz="UTC")
+    still_open = pd.to_datetime(lots["deadline"], utc=True, errors="coerce") >= now
+    stats["notices_already_closed"] = lots.loc[~still_open, "idweb"].nunique()
+    keep = (lots["buyer_siren"] != "") & (lots["dept"] != "NA") & still_open
     stats["notices_dropped_no_buyer"] = lots.loc[lots["buyer_siren"] == "", "idweb"].nunique()
     stats["notices_dropped_dept_na"] = lots.loc[(lots["buyer_siren"] != "") & (lots["dept"] == "NA"), "idweb"].nunique()
     lots = lots[keep].sort_values(["idweb", "lot_n"]).reset_index(drop=True)
     lots["qid"] = np.arange(len(lots))
     return lots
+
+
+def refine_departments(lots: pd.DataFrame, hist: pd.DataFrame) -> int:
+    """When a notice lists several departments and the buyer postal code does not decide, take the listed
+    department where the buyer has most past contracts. Returns the number of notices changed."""
+    unsure = lots[~lots["dept_sure"]].drop_duplicates("idweb")
+    if unsure.empty:
+        return 0
+    counts = hist[hist["buyer"].isin(unsure["buyer_siren"])].groupby(["buyer", "dept"]).size()
+    changed = 0
+    for row in unsure.itertuples():
+        best = max(row.dept_codes, key=lambda c: counts.get((row.buyer_siren, c), 0), default=row.dept)
+        if counts.get((row.buyer_siren, best), 0) > 0 and best != row.dept:
+            lots.loc[lots["idweb"] == row.idweb, "dept"] = best
+            changed += 1
+    return changed
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -517,6 +537,8 @@ def run(args) -> None:
     from pipeline.engine import Engine
     with step("load engine"):
         eng = Engine(data_dir)
+    stats["notices_dept_refined"] = refine_departments(lots, eng.df)
+    stats["notices_dept_unsure"] = int(lots.loc[~lots["dept_sure"], "idweb"].nunique())
     T, P = score_lots(eng, lots, today)
 
     top = P[P["rank"] <= TOP_ARCHIVED].copy()
@@ -553,6 +575,8 @@ def report(stats, lots, tenders, T, P, shown, size, new_pairs, total_rows, resol
           f"{stats['notices_recovered']} recovered by the buyers table)")
     print(f"notices dropped: {stats['notices_dropped_no_buyer']} without a buyer SIREN, "
           f"{stats['notices_dropped_dept_na']} with department NA")
+    print(f"notices already closed today: {stats['notices_already_closed']} | department unsure: "
+          f"{stats['notices_dept_unsure']}, of which changed from the buyer history: {stats['notices_dept_refined']}")
     print(f"notices kept: {len(tenders)}, lots: {len(all_lots)}")
     print(f"lots with a buyer known from the history: {known.mean():.1%}")
     print(f"confidence: mean {conf.mean():.3f}, quartiles {q[0.25]:.3f} / {q[0.5]:.3f} / {q[0.75]:.3f}")
