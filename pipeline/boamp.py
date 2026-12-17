@@ -236,8 +236,12 @@ def procedure_display(rec: dict, keys: list) -> str:
     return libelle[:1].upper() + libelle[1:].lower()
 
 
-def parse_notices(path: Path) -> pd.DataFrame:
-    """One row per (notice, lot) from the downloaded JSONL. Notices without a 14-digit buyer SIRET are dropped."""
+def parse_notices(path: Path, keep_without_siret: bool = False) -> pd.DataFrame:
+    """One row per (notice, lot) from the downloaded JSONL.
+
+    Notices without a 14-digit buyer SIRET are dropped, unless `keep_without_siret` is true: they are then kept
+    with `buyer_siren` = "".
+    """
     rows = []
     with open(path, encoding="utf-8") as fh:
         for line in fh:
@@ -251,7 +255,9 @@ def parse_notices(path: Path) -> pd.DataFrame:
             siret, lots, keys = parse_notice(rec, j)
             siret = re.sub(r"\D", "", siret or "")
             if len(siret) != 14:
-                continue
+                if not keep_without_siret or not lots:
+                    continue
+                siret = ""
             title = " ".join(html.unescape(rec.get("objet") or "").split())  # the export keeps some HTML entities
             lots = [(" ".join(html.unescape(t).split())[:LOT_TITLE_MAX], re.sub(r"\D", "", c or "")[:8], n) for t, c, n in lots]
             # A lot titled like the notice is not a named lot
