@@ -1,0 +1,75 @@
+import type { ReactNode } from 'react';
+import { int, NBSP, NNBSP, pct } from '../lib/format';
+import type { Meta } from '../lib/types';
+
+const N = ({ children }: { children: ReactNode }) => <span className="mono num">{children}</span>;
+
+// Text of COPY.md, section "Méthode". Numbers come from meta.json.
+export function Method({ meta }: { meta: Meta | null }) {
+  const m = meta?.model;
+  const v = (x: number | undefined, f: (n: number) => string = int) => (x == null ? '…' : f(x));
+  const p = (x: number | undefined) => (x == null ? '…' : `${pct(x)}${NNBSP}%`);
+  return (
+    <article className="wrap method">
+      <h1 className="page-title">Méthode</h1>
+
+      <section>
+        <h2>D'où viennent les données</h2>
+        <p>
+          Deux sources publiques. Les avis d'appel d'offres viennent du BOAMP. Les marchés attribués viennent des données essentielles de
+          la commande publique, publiées par le ministère de l'Économie{NBSP}: <N>{v(m?.contracts)}</N> marchés de travaux depuis{' '}
+          <N>2018</N>, <N>{v(m?.firms)}</N> entreprises.
+        </p>
+      </section>
+
+      <section>
+        <h2>Comment ça marche</h2>
+        <p>
+          Pour chaque appel d'offres, on dresse d'abord une liste d'environ <N>260</N> entreprises candidates{NBSP}: celles qui ont déjà
+          travaillé pour l'acheteur, les plus actives du département dans ce métier, et celles qui ont gagné des marchés aux intitulés
+          proches. Un modèle les classe ensuite. Il a appris sur les marchés de <N>2024</N> et <N>2025</N>, puis il a été testé sur ceux
+          de <N>2026</N>.
+        </p>
+      </section>
+
+      <section>
+        <h2>Ce que ça vaut</h2>
+        <p>
+          Sur <N>{v(m?.test_queries)}</N> appels d'offres de <N>2026</N>, le gagnant est dans les 5 favoris dans <N>{p(m?.top5)}</N> des
+          cas. Le premier favori gagne dans <N>{p(m?.top1)}</N> des cas. Un favori n'est pas un gagnant{NBSP}: dans près de deux cas sur
+          trois, c'est une autre entreprise qui l'emporte.
+        </p>
+        <p>
+          <a href="#/verification" className="arrow-link">
+            Voir la vérification<span aria-hidden="true"> →</span>
+          </a>
+        </p>
+      </section>
+
+      <section>
+        <h2>Les limites</h2>
+        <ul className="limits">
+          <li>travaux uniquement</li>
+          <li>seulement les appels d'offres publiés au BOAMP, qui ne les porte pas tous</li>
+          <li>tous les acheteurs ne déclarent pas leurs marchés, donc il manque des victoires dans l'historique</li>
+          <li>on ne sait jamais qui a perdu{NBSP}: seuls les gagnants sont publiés</li>
+          <li>une entreprise qui n'a jamais gagné de marché public ne peut pas apparaître</li>
+        </ul>
+      </section>
+
+      <section className="method-author">
+        <h2>Qui a fait ça</h2>
+        <p>
+          Thomas Bourgeois, atelier-platon.ai. Je construis ce genre d'outil à la demande, branché sur vos données{NBSP}: vos anciennes
+          offres, vos résultats, votre plan de charge. Il travaille jour et nuit et vous signale les appels d'offres où vous êtes bien
+          placé.
+        </p>
+        <p>
+          <a href="https://atelier-platon.ai" className="arrow-link" rel="noopener">
+            atelier-platon.ai<span aria-hidden="true"> →</span>
+          </a>
+        </p>
+      </section>
+    </article>
+  );
+}
