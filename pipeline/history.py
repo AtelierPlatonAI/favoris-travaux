@@ -20,7 +20,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from pipeline.config import DATA_DIR, EMB_MAX_LEN, EMB_MODEL, EMB_PREFIX, TEXT_MAX_CHARS
+from pipeline.config import DATA_DIR, EMB_MAX_LEN, EMB_MODEL, EMB_PREFIX, EMB_REVISION, TEXT_MAX_CHARS
 
 API = "https://data.economie.gouv.fr/api/explore/v2.1/catalog/datasets/decp-2022-marches-valides/exports/csv"
 WORKS_FILTER = 'codecpv like "45*" or ccag="Travaux"'
@@ -158,7 +158,7 @@ def embed(texts: list[str]) -> np.ndarray:
     from sentence_transformers import SentenceTransformer
 
     device = "cuda" if torch.cuda.is_available() else "cpu"
-    model = SentenceTransformer(EMB_MODEL, device=device)
+    model = SentenceTransformer(EMB_MODEL, device=device, revision=EMB_REVISION)
     model.max_seq_length = EMB_MAX_LEN
     if device == "cuda":
         model.half()

@@ -8,6 +8,7 @@ MODELS_DIR = ROOT / "models"                                     # small files, 
 SITE_DATA = ROOT / "site" / "public" / "data"                    # JSON read by the site
 
 EMB_MODEL = "intfloat/multilingual-e5-base"
+EMB_REVISION = "d128750597153bb5987e10b1c3493a34e5a4502a"  # pinned: the stored title embeddings come from it
 EMB_PREFIX = "query: "
 EMB_MAX_LEN = 64
 TEXT_MAX_CHARS = 300

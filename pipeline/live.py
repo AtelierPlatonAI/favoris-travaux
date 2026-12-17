@@ -196,7 +196,7 @@ def resolve_names(favorite_sirens: list, other_sirens: list, data_dir: Path, max
 
 
 def display_name(resolved: dict, siren: str) -> str:
-    return resolved.get(siren) or f"SIREN {siren}"
+    return names.clean(resolved.get(siren) or "") or f"SIREN {siren}"
 
 
 def frequency_order(series: pd.Series) -> list:

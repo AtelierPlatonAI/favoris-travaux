@@ -4,6 +4,7 @@ Run: python -m pipeline.names <cache.json> <siren> [<siren> ...]
 """
 import json
 import os
+import re
 import sys
 import time
 import urllib.error
@@ -16,7 +17,8 @@ API_URL = "https://recherche-entreprises.api.gouv.fr/search"
 USER_AGENT = "favoris-travaux"
 MIN_INTERVAL = 0.2        # seconds between two requests: at most 5 per second
 SAVE_EVERY = 200          # requests between two cache writes
-MAX_TRIES = 6
+MAX_TRIES = 4
+MAX_FAILURES = 3          # network failures in a row before giving up for this run
 
 
 def _load(cache_path: Path) -> dict[str, str]:
@@ -44,7 +46,7 @@ def _lookup(siren: str) -> str | None:
     for attempt in range(1, MAX_TRIES + 1):
         wait = min(2 ** attempt, 60)
         try:
-            with urllib.request.urlopen(req, timeout=30) as resp:
+            with urllib.request.urlopen(req, timeout=15) as resp:
                 data = json.load(resp)
             results = data.get("results") or []
             if results and str(results[0].get("siren")) == siren:
@@ -53,7 +55,7 @@ def _lookup(siren: str) -> str | None:
         except urllib.error.HTTPError as exc:
             if exc.code == 429:
                 retry_after = exc.headers.get("Retry-After") or ""
-                wait = max(wait, int(retry_after)) if retry_after.isdigit() else wait
+                wait = min(max(wait, int(retry_after)), 60) if retry_after.isdigit() else wait
             elif exc.code == 404:
                 return ""
             elif exc.code < 500:
@@ -65,24 +67,39 @@ def _lookup(siren: str) -> str | None:
     return None
 
 
-def resolve(sirens: Iterable[str], cache_path: Path) -> dict[str, str]:
+def clean(name: str) -> str:
+    """Display form: the API repeats the acronym in brackets, "ERI (ERI)" becomes "ERI"."""
+    m = re.fullmatch(r"(.+?)\s*\((.+)\)", name or "")
+    if m and re.sub(r"[^A-Z0-9]", "", m.group(1).upper()) == re.sub(r"[^A-Z0-9]", "", m.group(2).upper()):
+        return m.group(1).strip()
+    return name or ""
+
+
+def resolve(sirens: Iterable[str], cache_path: Path, max_seconds: float = 900.0) -> dict[str, str]:
     """Return {siren: name} for the sirens that are known (from the cache or the API).
 
     An unknown SIREN is cached with "". A network failure is not cached, and that SIREN is missing from the result.
+    The requests stop after `max_seconds`, or after MAX_FAILURES network failures in a row: the rest waits for a
+    later run, so that an API outage cannot hold the nightly job.
     """
     cache_path = Path(cache_path)
     cache = _load(cache_path)
     wanted = list(dict.fromkeys(str(s) for s in sirens))
     todo = [s for s in wanted if s not in cache and len(s) == 9 and s.isdigit()]
-    n_req, last = 0, 0.0
+    n_req, last, failures, started = 0, 0.0, 0, time.monotonic()
     try:
         for siren in todo:
+            if failures >= MAX_FAILURES or time.monotonic() - started > max_seconds:
+                print(f"names: stopped after {n_req} requests ({failures} failures in a row), "
+                      f"{len(todo) - n_req} left for a later run")
+                break
             pause = MIN_INTERVAL - (time.monotonic() - last)
             if pause > 0:
                 time.sleep(pause)
             last = time.monotonic()
             name = _lookup(siren)
             n_req += 1
+            failures = failures + 1 if name is None else 0
             if name is not None:
                 cache[siren] = name
             if n_req % SAVE_EVERY == 0:

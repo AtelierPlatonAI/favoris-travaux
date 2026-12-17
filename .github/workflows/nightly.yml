@@ -36,6 +36,12 @@ jobs:
           key: hf-multilingual-e5-base
       - name: Download data
         run: gh release download data --dir data --clobber
+      - name: Check the data files
+        # A missing file would silently restart the archive or the caches from nothing
+        run: |
+          for f in works.parquet titles.parquet title_emb.npy names.json predictions.parquet buyers.parquet; do
+            test -s "data/$f" || { echo "missing data/$f"; exit 1; }
+          done
       - name: Favorites for the open tenders
         run: python -m pipeline.live --data-dir data --out site/public/data
       - name: Refuse sample or empty data
@@ -44,7 +50,7 @@ jobs:
           import json
           meta = json.load(open("site/public/data/meta.json"))
           assert not meta.get("sample"), "sample data must never be deployed"
-          assert meta["open_tenders"] > 100, meta["open_tenders"]
+          assert meta["open_tenders"] > 500, meta["open_tenders"]  # about 1,500 on a usual day
           PY
       - name: Save caches and the predictions archive
         run: gh release upload data data/names.json data/predictions.parquet data/buyers.parquet --clobber

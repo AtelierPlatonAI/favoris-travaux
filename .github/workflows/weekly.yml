@@ -34,7 +34,10 @@ jobs:
           key: hf-multilingual-e5-base
       - name: Download data
         run: gh release download data --dir data --clobber
+      - name: Check the data files
+        run: test -s data/works.parquet && test -s data/titles.parquet && test -s data/title_emb.npy
       - name: Update the history
+        shell: bash   # with pipefail: a failure of the update must fail the job
         run: python -m pipeline.history --data-dir data | tee history.log
       - name: Upload the history
         run: gh release upload data data/works.parquet data/titles.parquet data/title_emb.npy --clobber
@@ -47,4 +50,5 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add models/history_state.txt
           git commit -m "Weekly history update" || exit 0
+          git pull --rebase
           git push

@@ -24,7 +24,7 @@ from pipeline.config import DATA_DIR, MODELS_DIR, NEG_PER_TENDER, TEST_Q, TRAIN_
 from pipeline.engine import (CATEGORICAL, FEATURES, QUERY_COLUMNS, Engine, apply_calibration, load_model,
                              softmax_share, win_probability)
 
-NOTICES = Path(os.environ.get("BOAMP_NOTICES", "/home/user/Projects/LinkedIn_posts/marches-travaux/data/boamp_works_notices.jsonl"))
+NOTICES = Path(os.environ.get("BOAMP_NOTICES", DATA_DIR / "backtest" / "boamp_works_notices.jsonl"))
 PARAMS = dict(objective="lambdarank", metric="ndcg", ndcg_eval_at=[1, 5], learning_rate=0.05, num_leaves=63,
               min_data_in_leaf=100, feature_fraction=0.8, bagging_fraction=0.8, bagging_freq=1, lambda_l2=1.0,
               lambdarank_truncation_level=20, verbose=-1, num_threads=24, seed=0)

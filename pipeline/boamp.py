@@ -13,6 +13,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+import zoneinfo
 from pathlib import Path
 
 import pandas as pd
@@ -23,6 +24,7 @@ EXPORT_URL = "https://boamp-datadila.opendatasoft.com/api/explore/v2.1/catalog/d
 SELECT = ("idweb,objet,dateparution,datelimitereponse,nomacheteur,code_departement,famille,type_procedure,"
           "procedure_libelle,descripteur_libelle,url_avis,donnees")
 USER_AGENT = "favoris-travaux"
+PARIS = zoneinfo.ZoneInfo("Europe/Paris")
 MAX_TRIES = 5
 LOT_TITLE_MAX = 200
 
@@ -171,6 +173,15 @@ def parse_notice(rec, j=None):
         proc = (f.get("initial") or {}).get("procedure") or {}
         keys = [k for k in proc if k.startswith("procedure")] if isinstance(proc, dict) else []
         return siret, lots or [("", main_cpv, None)], keys
+    if "MAPA" in j:
+        # Small national notices: no buyer SIRET and no CPV, lots under initial/lots/lot
+        lots = []
+        for one in as_list((((j["MAPA"] or {}).get("initial") or {}).get("lots") or {}).get("lot")):
+            if isinstance(one, dict):
+                title = str(text_of(one.get("description") or ""))
+                num = re.sub(r"\D", "", str(one.get("numLot") or ""))[:3]
+                lots.append((title, "", int(num) if num else _number_in_title(title)))
+        return "", lots or [("", "", None)], []
     if fam == "JOUE" and "EFORMS" in j:
         cn = next(iter(j["EFORMS"].values()))
         buyer_ref = text_of((((cn.get("cac:ContractingParty") or {}) if isinstance(cn.get("cac:ContractingParty"), dict)
@@ -199,6 +210,9 @@ def buyer_postcode(j: dict) -> str:
     if "FNSimple" in j:
         org = j["FNSimple"].get("organisme") or {}
         return re.sub(r"\D", "", str(org.get("cp") or ""))[:5]
+    if "MAPA" in j:
+        adr = ((j["MAPA"] or {}).get("organisme") or {}).get("adr") or {}
+        return re.sub(r"\D", "", str(adr.get("cp") or ""))[:5] if isinstance(adr, dict) else ""
     if "EFORMS" in j:
         cn = next(iter(j["EFORMS"].values()))
         party = as_list(cn.get("cac:ContractingParty"))
@@ -211,6 +225,23 @@ def buyer_postcode(j: dict) -> str:
                     zones = find_all(c.get("cac:PostalAddress"), "cbc:PostalZone", [])
                     return re.sub(r"\D", "", text_of(zones[0]) if zones else "")[:5]
     return ""
+
+
+def deadline_utc(rec: dict, j: dict) -> str:
+    """Deadline as an ISO instant in UTC, "" when missing.
+
+    Outside eForms, BOAMP stores the Paris wall-clock time and labels it UTC ("12:00:00+00:00" for noon in Paris).
+    """
+    raw = rec.get("datelimitereponse") or ""
+    try:
+        d = datetime.datetime.fromisoformat(raw)
+    except ValueError:
+        return ""
+    if "EFORMS" not in j:
+        d = d.replace(tzinfo=PARIS)
+    elif d.tzinfo is None:
+        d = d.replace(tzinfo=datetime.timezone.utc)
+    return d.astimezone(datetime.timezone.utc).isoformat()
 
 
 def pick_dept(codes: list, postcode: str) -> tuple[str, list, bool]:
@@ -292,7 +323,7 @@ def parse_notices(path: Path, keep_without_siret: bool = False) -> pd.DataFrame:
                 continue
             siret, lots, keys = parse_notice(rec, j)
             siret = re.sub(r"\D", "", siret or "")
-            if len(siret) != 14:
+            if len(siret) not in (9, 14):  # a 9-digit SIREN is enough
                 if not keep_without_siret or not lots:
                     continue
                 siret = ""
@@ -308,7 +339,7 @@ def parse_notices(path: Path, keep_without_siret: bool = False) -> pd.DataFrame:
             dept, dept_codes, dept_sure = pick_dept(rec.get("code_departement") or [], buyer_postcode(j))
             base = {
                 "idweb": rec["idweb"], "published": rec.get("dateparution") or "",
-                "deadline": rec.get("datelimitereponse") or "", "buyer_name": html.unescape(rec.get("nomacheteur") or ""),
+                "deadline": deadline_utc(rec, j), "buyer_name": html.unescape(rec.get("nomacheteur") or ""),
                 "buyer_siren": siret[:9], "dept": dept, "dept_codes": dept_codes, "dept_sure": dept_sure, "title": title,
                 "proc": proc_of(rec, keys), "procedure": procedure_display(rec, keys),
                 "url": rec.get("url_avis") or "", "trades": list(rec.get("descripteur_libelle") or []),

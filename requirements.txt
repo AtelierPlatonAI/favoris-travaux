@@ -1,9 +1,10 @@
 --extra-index-url https://download.pytorch.org/whl/cpu
-torch
-sentence-transformers
-lightgbm
-pandas
-pyarrow
-scikit-learn
-scipy
-numpy
+torch==2.15.0
+sentence-transformers==6.3.0
+transformers==5.27.1
+lightgbm==4.7.0
+pandas==3.1.2
+pyarrow==26.0.1
+scikit-learn==1.10.0
+scipy==1.18.1
+numpy==2.5.5

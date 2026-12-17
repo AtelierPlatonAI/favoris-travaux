@@ -13,7 +13,7 @@ import scipy.sparse as sp
 import torch
 from sklearn.feature_extraction.text import TfidfVectorizer
 
-from pipeline.config import (CAND, DATA_DIR, EMB_MAX_LEN, EMB_MODEL, EMB_PREFIX, MODELS_DIR, REGION_OF,
+from pipeline.config import (CAND, DATA_DIR, EMB_MAX_LEN, EMB_MODEL, EMB_PREFIX, EMB_REVISION, MODELS_DIR, REGION_OF,
                              TEXT_MAX_CHARS)
 
 # The amount is only known after the award: it is never given to the model.
@@ -69,7 +69,7 @@ class Engine:
     def embed(self, texts: list[str]) -> np.ndarray:
         if self._model is None:
             from sentence_transformers import SentenceTransformer
-            self._model = SentenceTransformer(EMB_MODEL, device=self.dev)
+            self._model = SentenceTransformer(EMB_MODEL, device=self.dev, revision=EMB_REVISION)
             self._model.max_seq_length = EMB_MAX_LEN
             if self.dev == "cuda":
                 self._model.half()
