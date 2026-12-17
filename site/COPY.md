@@ -14,7 +14,7 @@ accolades viennent des fichiers JSON. Jamais de tiret cadratin ni demi-cadratin.
 - Titre : Qui est favori pour chaque appel d'offres de travaux ?
 - Sous-titre : Pour chaque appel d'offres de travaux ouvert au BOAMP, voici les 5 entreprises les mieux placées, d'après {contracts} marchés déjà attribués.
 - Ligne de chiffres : {open_tenders} appels d'offres ouverts, {open_lots} lots. Mis à jour le {date}.
-- Encadré honnêteté : Le gagnant est parmi nos 5 favoris un peu plus d'une fois sur trois ({top5} %). En regardant seulement qui a déjà travaillé pour l'acheteur, c'est une fois sur cinq ({incumbent_top5} %).
+- Encadré honnêteté : Le gagnant est parmi nos 5 favoris un peu plus d'une fois sur trois ({top5} %). En regardant seulement qui a déjà travaillé pour l'acheteur, c'est moins d'une fois sur cinq ({incumbent_top5} %).
 - Lien de l'encadré : Voir la vérification
 - Carte, légende : Appels d'offres ouverts par département
 - Recherche : Chercher un acheteur, une ville, un mot de l'intitulé

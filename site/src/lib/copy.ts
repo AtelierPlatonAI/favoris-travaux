@@ -12,7 +12,7 @@ export const copy = {
     subtitle: (contracts: number) =>
       `Pour chaque appel d'offres de travaux ouvert au BOAMP, voici les 5 entreprises les mieux placées, d'après ${int(contracts)} marchés déjà attribués.`,
     honesty: (top5: number, incumbent: number) =>
-      `Le gagnant est parmi nos 5 favoris un peu plus d'une fois sur trois (${pct(top5)}${NNBSP}%). En regardant seulement qui a déjà travaillé pour l'acheteur, c'est une fois sur cinq (${pct(incumbent)}${NNBSP}%).`,
+      `Le gagnant est parmi nos 5 favoris un peu plus d'une fois sur trois (${pct(top5)}${NNBSP}%). En regardant seulement qui a déjà travaillé pour l'acheteur, c'est moins d'une fois sur cinq (${pct(incumbent)}${NNBSP}%).`,
     honestyLink: 'Voir la vérification',
     legend: "Appels d'offres ouverts par département",
     search: "Chercher un acheteur, une ville, un mot de l'intitulé",
@@ -27,6 +27,7 @@ export const copy = {
   tender: {
     buyer: "Maître d'ouvrage",
     deadline: 'Date limite',
+    closed: 'Clos depuis le',
     published: 'Publié le',
     procedure: 'Procédure',
     lot: 'Lot',

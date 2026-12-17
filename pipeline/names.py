@@ -68,11 +68,16 @@ def _lookup(siren: str) -> str | None:
 
 
 def clean(name: str) -> str:
-    """Display form: the API repeats the acronym in brackets, "ERI (ERI)" becomes "ERI"."""
-    m = re.fullmatch(r"(.+?)\s*\((.+)\)", name or "")
-    if m and re.sub(r"[^A-Z0-9]", "", m.group(1).upper()) == re.sub(r"[^A-Z0-9]", "", m.group(2).upper()):
-        return m.group(1).strip()
-    return name or ""
+    """Display form. The API appends the acronym and the trade names in brackets, often a repeat of the name:
+    "ERI (ERI)" becomes "ERI". One short bracket is kept when it adds something and the name itself is short."""
+    name = " ".join((name or "").split())
+    base = name.split(" (")[0].strip()
+    if not base or base == name:
+        return name
+    key = lambda x: re.sub(r"[^A-Z0-9]", "", x.upper())
+    extra = [g.strip() for g in re.findall(r"\(([^()]*)\)", name[len(base):])]
+    extra = [g for g in extra if g and key(g) != key(base) and len(g) <= 25]
+    return f"{base} ({extra[0]})" if extra and len(base) <= 40 else base
 
 
 def resolve(sirens: Iterable[str], cache_path: Path, max_seconds: float = 900.0) -> dict[str, str]:

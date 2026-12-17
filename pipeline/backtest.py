@@ -1,12 +1,15 @@
 """Backtest: train on 2024-07 to 2025-09, validate on 2025 Q4, test on 2026, and write the model files.
 
 Run from the repository root:
-    python -m pipeline.backtest --val-only    # stop after the validation quarter
-    python -m pipeline.backtest               # also the test, then write models/*
+    python -m pipeline.backtest               # saved model: evaluate, calibrate, write metrics, calibration and cases
+    python -m pipeline.backtest --train       # train a new model first, and write it too
+    python -m pipeline.backtest --val-only    # train and stop after the validation quarter
     python -m pipeline.backtest --smoke       # CPU only: build a val block of 200 queries and print the time
-    python -m pipeline.backtest --recalibrate # saved model, fit the calibration again and check it on the test
 
-Same computation as `research/predict.py --cand=wide --only-full`.
+The reference figure is measured in the conditions of the site: test contracts linked to their BOAMP notice, with
+the title and CPV of the notice, and only the history that was public the week the notice was published.
+The history of a block is what was public before its start (`known` in the engine). The saved model was trained
+when the history was cut on the notification date instead.
 """
 import json
 import os
@@ -56,6 +59,25 @@ def block(eng: Engine, quarter: str, **kw):
     return P, info
 
 
+def as_of_blocks(eng: Engine, view: pd.DataFrame, pub: pd.Series) -> pd.DataFrame:
+    """Pairs for linked contracts, with the history as it was public when their notice was published.
+
+    `pub`: publication date of the notice, indexed by contract id. One block per publication week, cut on the Monday:
+    what the site would have shown at best that week.
+    """
+    week = pub.dt.to_period("W").dt.start_time
+    parts = []
+    for start, tids in week.groupby(week).groups.items():
+        T = view[view.index.isin(tids) & view["competitive"]]
+        T = T.assign(tid=T.index).rename(columns={"f": "win"})[QUERY_COLUMNS]
+        if len(T):
+            parts.append(eng.build_block(T, pd.Timestamp(start))[0])
+    P = pd.concat(parts, ignore_index=True)
+    log("as-of blocks", len(parts), "| tenders", P["tid"].nunique(), "| pairs", len(P), "| winner in candidates",
+        round(P["y"].sum() / max(len(pub), 1), 3))
+    return P
+
+
 def sample_train(P: pd.DataFrame) -> pd.DataFrame:
     P = P[P["tid"].isin(P.loc[P["y"] == 1, "tid"])].sort_values(["tid", "rnd"])
     keep = (P["y"] == 1) | (P.groupby("tid").cumcount() < NEG_PER_TENDER)
@@ -77,6 +99,11 @@ def rank_of_winner(P, sort_cols, asc):
     return pd.Series(pos.values[m], index=o["tid"].values[m])
 
 
+def predict(model, P: pd.DataFrame) -> np.ndarray:
+    best = model.best_iteration or 0
+    return model.predict(P[FEATURES], num_iteration=best if best > 0 else None)
+
+
 def score_block(P, model, index):
     """Rank of the winner for the incumbent rule and the model; NaN when the winner is not a candidate."""
     k_bwt, k_bw = P["bwt_days"].fillna(BIG), P["bw_days"].fillna(BIG)
@@ -84,7 +111,7 @@ def score_block(P, model, index):
     Q = P[["tid", "y", "rnd"]].assign(k_bwt=k_bwt, k_bw=k_bw, k_pop=k_pop)
     r = pd.DataFrame(index=index)
     r["incumbent"] = rank_of_winner(Q, ["k_bwt", "k_bw", "k_pop"], [True, True, True])
-    raw = model.predict(P[FEATURES], num_iteration=model.best_iteration)
+    raw = predict(model, P)
     Q["s"] = -raw
     r["full"] = rank_of_winner(Q, ["s"], [True])
     return r, raw
@@ -220,15 +247,17 @@ def fit_calibration(P: pd.DataFrame, scores: np.ndarray) -> dict:
     return {"x": [float(v) for v in iso.X_thresholds_], "y": [float(v) for v in iso.y_thresholds_]}
 
 
-def notice_calibration(eng: Engine, model, num_iteration=None) -> tuple[dict, dict]:
-    """Calibration fitted on the val contracts linked to a BOAMP notice (lot identified), with the notice title
-    and CPV: the inputs the site scores. Every pair is kept, also when the winner is not a candidate."""
-    view, a = notice_queries(eng, ("trainref", "trainalt"), quarter=VALID_Q[0])
-    P, _ = block(eng, VALID_Q[0], view=view, tids=set(a["tid"]))
-    cal = fit_calibration(P, model.predict(P[FEATURES], num_iteration=num_iteration))
+def as_of_calibration(eng: Engine, model) -> tuple[dict, dict]:
+    """Calibration fitted on the val contracts linked to a BOAMP notice (lot identified), with the notice title and
+    CPV and the history public when the notice was published: the conditions of the site. Every pair is kept, also
+    when the winner is not a candidate."""
+    view, a = notice_queries(eng, ("trainalt",), quarter=VALID_Q[0])
+    pub = eng.df["date"].reindex(a["tid"].values) - pd.to_timedelta(a["days"].values, unit="D")
+    P = as_of_blocks(eng, view, pub)
+    cal = fit_calibration(P, predict(model, P))
     n = int(P["tid"].nunique())
-    fit = {"inputs": "notice", "quarter": VALID_Q[0], "queries": n, "pairs": int(len(P)),
-           "winner_in_candidates": round(float(P["y"].sum() / n), 4)}
+    fit = {"inputs": "notice", "history": "public when the notice was published", "quarter": VALID_Q[0],
+           "queries": n, "pairs": int(len(P)), "winner_in_candidates": round(float(P["y"].sum() / n), 4)}
     log("calibration fit", json.dumps(fit))
     return cal, fit
 
@@ -264,93 +293,64 @@ def smoke():
         round(float(P["y"].sum() / len(T)), 3), "| block time", round(time.time() - t, 1), "s")
 
 
-def recalibrate():
-    """Fit the calibration again with the saved model, without training: writes calibration.json and metrics.json."""
-    eng = Engine()
-    model = load_model()
-    cal, cal_fit = notice_calibration(eng, model)
-    view, a = notice_queries(eng)
-    tids = set(a["tid"])
-    pn = pd.concat([block(eng, q, view=view, tids=tids)[0] for q in TEST_Q if len(quarter_queries(eng, q, view, tids))],
-                   ignore_index=True)
-    clear_tids = a.loc[a["rule"] != "ambiguous", "tid"].values
-    pn = pn[pn["tid"].isin(clear_tids)]
-    check = calibration_check(pn, model.predict(pn[FEATURES]), cal, clear_tids)
-    log("calibration", json.dumps(check))
-    (MODELS_DIR / "calibration.json").write_text(json.dumps(cal))
-    metrics = json.loads((MODELS_DIR / "metrics.json").read_text())
-    metrics["calibration_fit"], metrics["calibration_check"] = cal_fit, check
-    (MODELS_DIR / "metrics.json").write_text(json.dumps(metrics, indent=1, ensure_ascii=False))
-    log("done")
-
-
-def main():
-    if "--smoke" in sys.argv:
-        return smoke()
-    if "--recalibrate" in sys.argv:
-        return recalibrate()
-    val_only = "--val-only" in sys.argv
-    eng = Engine()
-    log("contracts", len(eng.df), "| titles", eng.X.shape, "| device", eng.dev)
-
-    # ---- train and val (order of the blocks fixes the random draws)
+def train_model(eng: Engine):
+    """Model trained on the train quarters, stopped on the val quarter. Returns (model, results so far)."""
     val_award, vinfo = block(eng, VALID_Q[0])
     train = pd.concat([sample_train(block(eng, q)[0]) for q in TRAIN_Q], ignore_index=True)
     valid = val_award[val_award["tid"].isin(val_award.loc[val_award["y"] == 1, "tid"])]
     log("train queries", train["tid"].nunique(), "| train pairs", len(train), "| valid pairs", len(valid))
     model = lgb.train(PARAMS, to_lgb(train), num_boost_round=800, valid_sets=[to_lgb(valid)],
                       callbacks=[lgb.early_stopping(50, verbose=False)])
-    best = model.best_iteration
     lgb_valid = {k: round(float(v), 4) for k, v in model.best_score["valid_0"].items()}
-    log("model | trees", best, "| valid", lgb_valid)
-    del train
-
-    rv, val_scores = score_block(val_award, model, vinfo["tid"].values)
-    res = {"val_quarter": VALID_Q[0], "trees": int(best), "lgb_valid": lgb_valid,
-           "candidates_per_query": round(len(val_award) / len(vinfo), 1),
-           "val": {"n": int(len(rv)), "winner_in_candidates": round(float(rv["full"].notna().mean()), 4)} | tab(rv)}
+    log("model | trees", model.best_iteration, "| valid", lgb_valid)
+    rv, _ = score_block(val_award, model, vinfo["tid"].values)
+    res = {"trees": int(model.best_iteration), "lgb_valid": lgb_valid,
+           "val": {"n": int(len(rv)), "candidates_per_query": round(len(val_award) / len(vinfo), 1),
+                   "winner_in_candidates": round(float(rv["full"].notna().mean()), 4)} | tab(rv)}
     print("VAL", json.dumps(res, ensure_ascii=False))
-    if val_only:
-        return
+    return model, res
 
-    del val_award, valid
 
-    # ---- test, award inputs
-    tests = [block(eng, q) for q in TEST_Q]
-    test = pd.concat([p for p, _ in tests], ignore_index=True)
-    info = pd.concat([i for _, i in tests], ignore_index=True)
-    del tests
-    rt, _ = score_block(test, model, info["tid"].values)
-    res["test"] = {"n": int(len(rt)), "candidates_per_query": round(len(test) / len(info), 1),
-                   "winner_in_candidates": round(float(rt["full"].notna().mean()), 4)} | tab(rt)
+def quarters_result(eng: Engine, model, quarters) -> dict:
+    """Award inputs, one block per quarter."""
+    blocks = [block(eng, q) for q in quarters]
+    P = pd.concat([p for p, _ in blocks], ignore_index=True)
+    info = pd.concat([i for _, i in blocks], ignore_index=True)
+    r, _ = score_block(P, model, info["tid"].values)
+    return {"n": int(len(r)), "candidates_per_query": round(len(P) / len(info), 1),
+            "winner_in_candidates": round(float(r["full"].notna().mean()), 4)} | tab(r)
+
+
+def evaluate(eng: Engine, model, res: dict, save_model: bool) -> None:
+    """Val and test results, reference figure, cases for the site and calibration; writes models/*."""
+    if "val" not in res:
+        res["val"] = quarters_result(eng, model, VALID_Q)
+        log("val", json.dumps(res["val"]))
+    res["test"] = quarters_result(eng, model, TEST_Q)
     log("test", json.dumps(res["test"]))
-    del test
 
-    # ---- test queries linked by reference, notice inputs
+    # ---- reference figure: test contracts linked by reference, lot identified, notice inputs,
+    # history public the week the notice was published
     view, a = notice_queries(eng)
-    parts = []
-    for q in TEST_Q:
-        if len(quarter_queries(eng, q, view, set(a["tid"]))):
-            parts.append(block(eng, q, view=view, tids=set(a["tid"]))[0])
-    pn = pd.concat(parts, ignore_index=True)
-    ra, sn = score_block(pn, model, a["tid"].values)
-    ra.index = ra.index.astype(int)
-    clear_tids = a.loc[a["rule"] != "ambiguous", "tid"].values
-    rc = ra.loc[ra.index.isin(clear_tids)]
-    res["notice_lot_identified"] = {"n": int(len(rc)), "winner_in_candidates": round(float(rc["full"].notna().mean()), 4)} | tab(rc)
+    clear = a[a["rule"] != "ambiguous"].reset_index(drop=True)
+    clear_tids = clear["tid"].values
+    link = link_notices(clear, eng.df).set_index("tid")
+    awarded = eng.df["date"].reindex(clear_tids)
+    pub = pd.to_datetime(link["pub"]).reindex(clear_tids)
+    pub = pub.fillna(awarded - pd.Timedelta(days=100))  # usual time between a notice and the award
+    pn = as_of_blocks(eng, view, pub)
+    rc, sn = score_block(pn, model, clear_tids)
+    res["notice_lot_identified"] = {"n": int(len(rc)), "history": "public when the notice was published",
+                                    "winner_in_candidates": round(float(rc["full"].notna().mean()), 4)} | tab(rc)
     log("notice", json.dumps(res["notice_lot_identified"]))
 
-    pc = pn["tid"].isin(clear_tids).values
-
     # ---- cases for the site
-    link = link_notices(a[a["rule"] != "ambiguous"].reset_index(drop=True), eng.df)
-    link = link.set_index("tid")
-    Q = pn[pc][["tid", "f", "y", "rnd"]].assign(s=-sn[pc]).sort_values(["tid", "s", "rnd"])
+    Q = pn[["tid", "f", "y", "rnd"]].assign(s=-sn).sort_values(["tid", "s", "rnd"])
     Q["pos"] = Q.groupby("tid").cumcount()
     top5 = Q[Q["pos"] < 5].groupby("tid")["f"].apply(lambda s: [str(v) for v in eng.firm_siren(s.values)]).to_dict()
     win_pos = Q[Q["y"] == 1].set_index("tid")["pos"].to_dict()
     cases = []
-    for r in a[a["rule"] != "ambiguous"].itertuples():
+    for r in clear.itertuples():
         tid = int(r.tid)
         ln = link.loc[tid]
         title = ln["objet"] or r.full
@@ -363,19 +363,19 @@ def main():
                       "rank": int(win_pos[tid]) + 1 if tid in win_pos else None})
     log("cases", len(cases), "| without notice id", sum(c["id"] is None for c in cases))
 
-    # ---- calibration: fitted on the val with notice inputs, checked on the test (notice inputs, lot identified).
-    # Done last, so that the random tie-breaks of the blocks above do not move.
-    cal, cal_fit = notice_calibration(eng, model, best)
-    res["calibration_check"] = calibration_check(pn[pc], sn[pc], cal, clear_tids)
+    # ---- calibration: fitted on the val, checked on the test, both in the conditions of the site
+    cal, cal_fit = as_of_calibration(eng, model)
+    res["calibration_check"] = calibration_check(pn, sn, cal, clear_tids)
     log("calibration", json.dumps(res["calibration_check"]))
 
     # ---- write
     MODELS_DIR.mkdir(exist_ok=True)
-    model.save_model(str(MODELS_DIR / "model.txt"), num_iteration=best)
+    if save_model:
+        model.save_model(str(MODELS_DIR / "model.txt"), num_iteration=model.best_iteration)
     (MODELS_DIR / "calibration.json").write_text(json.dumps(cal))
     metrics = {"val": res["val"], "test": res["test"], "test_notice_lot_identified": res["notice_lot_identified"],
                "incumbent_top5_notice": res["notice_lot_identified"]["incumbent"]["top5"],
-               "trees": res["trees"], "lgb_valid": lgb_valid, "calibration_fit": cal_fit,
+               "trees": res["trees"], "lgb_valid": res["lgb_valid"], "calibration_fit": cal_fit,
                "calibration_check": res["calibration_check"],
                "firms": int(eng.df["f"].nunique()), "contracts": int(len(eng.df)),
                "train_quarters": TRAIN_Q, "val_quarter": VALID_Q[0], "test_quarters": TEST_Q}
@@ -384,10 +384,28 @@ def main():
 
     # ---- the saved files give the same probabilities
     booster = load_model()
-    chk = pn[pc].head(2000)
+    chk = pn.head(2000)
     p_file = win_probability(chk, booster.predict(chk[FEATURES]))
     log("saved model + calibration reload OK | mean calibrated p", round(float(p_file.mean()), 4))
     log("done")
+
+
+def main():
+    if "--smoke" in sys.argv:
+        return smoke()
+    val_only = "--val-only" in sys.argv
+    train = val_only or "--train" in sys.argv
+    eng = Engine()
+    log("contracts", len(eng.df), "| titles", eng.X.shape, "| device", eng.dev)
+    if train:
+        model, res = train_model(eng)
+        if val_only:
+            return
+    else:
+        model = load_model()
+        saved = json.loads((MODELS_DIR / "metrics.json").read_text())
+        res = {"trees": saved["trees"], "lgb_valid": saved["lgb_valid"]}
+    evaluate(eng, model, res, save_model=train)
 
 
 if __name__ == "__main__":

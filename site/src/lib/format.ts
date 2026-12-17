@@ -48,6 +48,12 @@ export function isUrgent(iso: string, now = Date.now()): boolean {
   return left >= 0 && left < 3 * 24 * 3600 * 1000;
 }
 
+// True when the deadline is over. The site is rebuilt once a night: a tender can close during the day.
+export function isPast(iso: string, now = Date.now()): boolean {
+  const d = parse(iso);
+  return d != null && d.getTime() < now;
+}
+
 export const plural = (n: number, one: string, many: string): string => (n > 1 ? many : one);
 
 // Accent and case insensitive search key.

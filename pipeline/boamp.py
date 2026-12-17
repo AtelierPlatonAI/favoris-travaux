@@ -25,7 +25,7 @@ SELECT = ("idweb,objet,dateparution,datelimitereponse,nomacheteur,code_departeme
           "procedure_libelle,descripteur_libelle,url_avis,donnees")
 USER_AGENT = "favoris-travaux"
 PARIS = zoneinfo.ZoneInfo("Europe/Paris")
-MAX_TRIES = 5
+MAX_TRIES = 7           # the BOAMP API has outages of several minutes: wait up to 25 minutes in all
 LOT_TITLE_MAX = 200
 
 # DECP procedure labels (the ones of the training set)
@@ -95,7 +95,7 @@ def fetch_open_notices(today: datetime.date, out_path: Path) -> int:
                 raise  # client error that a retry will not fix
             if attempt == MAX_TRIES:
                 raise
-            wait = 5 * 2 ** (attempt - 1)
+            wait = min(30 * 2 ** (attempt - 1), 600)
             print(f"download failed ({type(exc).__name__}), retry {attempt}/{MAX_TRIES - 1} in {wait}s")
             time.sleep(wait)
         finally:

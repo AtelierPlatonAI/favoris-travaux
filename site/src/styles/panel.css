@@ -43,6 +43,9 @@
 .ph-date.urgent .ph-hour {
   color: #fff;
 }
+.ph-date.closed {
+  color: var(--joint);
+}
 
 .tender .panel-body,
 .case .panel-body {

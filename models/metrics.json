@@ -1,81 +1,91 @@
 {
  "val": {
   "n": 26164,
-  "winner_in_candidates": 0.7654,
+  "candidates_per_query": 257.7,
+  "winner_in_candidates": 0.7565,
   "incumbent": {
-   "top1": 0.0658,
-   "top5": 0.1884,
-   "top10": 0.2602
+   "top1": 0.0646,
+   "top5": 0.1844,
+   "top10": 0.256
   },
   "full": {
-   "top1": 0.148,
-   "top5": 0.3515,
-   "top10": 0.4425
+   "top1": 0.1456,
+   "top5": 0.3421,
+   "top10": 0.434
   }
  },
  "test": {
   "n": 65566,
-  "candidates_per_query": 266.2,
-  "winner_in_candidates": 0.7911,
+  "candidates_per_query": 265.3,
+  "winner_in_candidates": 0.785,
   "incumbent": {
-   "top1": 0.0717,
-   "top5": 0.209,
-   "top10": 0.2902
+   "top1": 0.0685,
+   "top5": 0.2033,
+   "top10": 0.2847
   },
   "full": {
-   "top1": 0.165,
-   "top5": 0.3829,
-   "top10": 0.4848
+   "top1": 0.1613,
+   "top5": 0.3782,
+   "top10": 0.4765
   }
  },
  "test_notice_lot_identified": {
   "n": 2129,
-  "winner_in_candidates": 0.7778,
+  "history": "public when the notice was published",
+  "winner_in_candidates": 0.7703,
   "incumbent": {
-   "top1": 0.0672,
-   "top5": 0.1973,
-   "top10": 0.2795
+   "top1": 0.0597,
+   "top5": 0.1851,
+   "top10": 0.2649
   },
   "full": {
-   "top1": 0.1559,
-   "top5": 0.3673,
-   "top10": 0.4688
+   "top1": 0.1475,
+   "top5": 0.3523,
+   "top10": 0.4523
   }
  },
- "incumbent_top5_notice": 0.1973,
+ "incumbent_top5_notice": 0.1851,
  "trees": 293,
  "lgb_valid": {
   "ndcg@1": 0.1933,
   "ndcg@5": 0.3312
  },
+ "calibration_fit": {
+  "inputs": "notice",
+  "history": "public when the notice was published",
+  "quarter": "2025-10-01",
+  "queries": 4577,
+  "pairs": 1152763,
+  "winner_in_candidates": 0.7562
+ },
  "calibration_check": {
   "n": 2129,
-  "mean_psum_top5": 0.379,
-  "actual_top5_rate": 0.3673,
+  "mean_psum_top5": 0.3634,
+  "actual_top5_rate": 0.3523,
   "by_tercile": [
    {
     "tercile": 1,
     "n": 710,
-    "psum_min": 0.0513,
-    "psum_max": 0.2936,
-    "mean_psum_top5": 0.2158,
-    "actual_top5_rate": 0.2197
+    "psum_min": 0.0455,
+    "psum_max": 0.271,
+    "mean_psum_top5": 0.2032,
+    "actual_top5_rate": 0.2042
    },
    {
     "tercile": 2,
     "n": 709,
-    "psum_min": 0.2938,
-    "psum_max": 0.4362,
-    "mean_psum_top5": 0.3625,
-    "actual_top5_rate": 0.3427
+    "psum_min": 0.2713,
+    "psum_max": 0.4147,
+    "mean_psum_top5": 0.3431,
+    "actual_top5_rate": 0.3188
    },
    {
     "tercile": 3,
     "n": 710,
-    "psum_min": 0.4362,
-    "psum_max": 0.8703,
-    "mean_psum_top5": 0.5588,
-    "actual_top5_rate": 0.5394
+    "psum_min": 0.4148,
+    "psum_max": 0.8728,
+    "mean_psum_top5": 0.544,
+    "actual_top5_rate": 0.5338
    }
   ]
  },
@@ -94,12 +104,5 @@
   "2026-04-01",
   "2026-07-01",
   "2026-10-01"
- ],
- "calibration_fit": {
-  "inputs": "notice",
-  "quarter": "2025-10-01",
-  "queries": 4957,
-  "pairs": 1268861,
-  "winner_in_candidates": 0.7823
- }
+ ]
 }

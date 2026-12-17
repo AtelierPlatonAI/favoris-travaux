@@ -75,7 +75,9 @@ def load_open_lots(today: datetime.date, notices_path: Path, data_dir: Path, sta
 
     # A deadline earlier today is already closed: the download filter only looks at the day
     now = pd.Timestamp(today, tz="UTC") if today != datetime.date.today() else pd.Timestamp.now(tz="UTC")
-    still_open = pd.to_datetime(lots["deadline"], utc=True, errors="coerce") >= now
+    deadline = pd.to_datetime(lots["deadline"], utc=True, errors="coerce")
+    # A deadline more than two years ahead is a typing error of the buyer (year 3025)
+    still_open = (deadline >= now) & (deadline <= now + pd.Timedelta(days=730))
     stats["notices_already_closed"] = lots.loc[~still_open, "idweb"].nunique()
     keep = (lots["buyer_siren"] != "") & (lots["dept"] != "NA") & still_open
     stats["notices_dropped_no_buyer"] = lots.loc[lots["buyer_siren"] == "", "idweb"].nunique()
@@ -125,6 +127,23 @@ def score_lots(eng, lots: pd.DataFrame, today: datetime.date):
 
 # ---------------------------------------------------------------------------------------------------------------
 # Evidence: past contracts of a favorite that look like the tender
+
+# "Lot 3 : ", "Lot n°3 - ", "03 : ", "2) " at the start of a lot title
+_LOT_PREFIX = re.compile(r"^\s*(?:lot\s*(?:n\s*[°ºo]?\s*|num[ée]ro\s*)?(\d{1,3})\b|(\d{1,3})(?=\s*[:)\-.]))"
+                         r"\s*[:)\-.\u2013\u2014]?\s*", re.IGNORECASE)
+
+
+def _lot_display(title, n: int) -> str:
+    """Lot title for the site: without the lot number already shown beside it, without a repeated half."""
+    t = _clean_title(title)
+    m = _LOT_PREFIX.match(t)
+    if m and n > 0 and int(m.group(1) or m.group(2)) == n and t[m.end():].strip():
+        t = t[m.end():].strip()
+    m = re.fullmatch(r"(.+?)\s*[.:]\s+(.+)", t)
+    if m and m.group(1).strip().lower() == m.group(2).strip().lower():
+        t = m.group(1).strip()
+    return t
+
 
 def _clean_title(title) -> str:
     """Contract title for display: HTML tags and entities left in the source data removed, spaces collapsed."""
@@ -236,7 +255,7 @@ def build_tenders(lots: pd.DataFrame, top: pd.DataFrame, evidence: dict, resolve
         for r in g.itertuples(index=False):
             favs = fav_by_tid.get(int(r.qid), [])
             conf = round(min(1.0, sum(f["p"] for f in favs)), 4)
-            lot_list.append({"n": int(r.lot_n), "title": _clean_title(r.lot_title), "cpv": r.cpv, "confidence": conf,
+            lot_list.append({"n": int(r.lot_n), "title": _lot_display(r.lot_title, int(r.lot_n)), "cpv": r.cpv, "confidence": conf,
                              "favorites": favs})
         tenders.append({"id": idweb, "dept": first["dept"], "title": first["title"], "buyer": first["buyer_name"],
                         "buyer_siren": first["buyer_siren"], "published": first["published"],
@@ -265,7 +284,7 @@ def build_meta(tenders: list, eng, today: datetime.date) -> dict:
         "model": {"test_queries": ident["n"], "test_period": "2026", "top1": round(ident["full"]["top1"], 4),
                   "top5": round(ident["full"]["top5"], 4), "top10": round(ident["full"]["top10"], 4),
                   "incumbent_top5": round(metrics["incumbent_top5_notice"], 4),
-                  "recall": round(metrics["test"]["winner_in_candidates"], 4),
+                  "recall": round(metrics["test_notice_lot_identified"]["winner_in_candidates"], 4),
                   "firms": int(hist["firm"].nunique()), "contracts": int(len(hist))},
     }
 

@@ -7,8 +7,9 @@ Site : https://atelierplatonai.github.io/favoris-travaux/
 
 ## Ce que ça vaut
 
-Sur 2 129 appels d'offres de 2026 que le modèle n'avait jamais vus, le gagnant est parmi les 5 favoris dans 37 % des
-cas. En regardant seulement qui a déjà travaillé pour l'acheteur, c'est 20 %.
+Sur 2 129 appels d'offres de 2026 que le modèle n'avait jamais vus, le gagnant est parmi les 5 favoris dans 35 % des
+cas. En regardant seulement qui a déjà travaillé pour l'acheteur, c'est 19 %. Pour chacun de ces cas, le modèle n'a eu
+que les données publiques au moment où l'avis est paru.
 
 Un favori n'est pas un gagnant : dans près de deux cas sur trois, c'est une autre entreprise qui l'emporte.
 

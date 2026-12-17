@@ -57,7 +57,10 @@ class Engine:
         df["c"], self._cpv4s = pd.factorize(df["cpv4"])
         df["pc"], self._procs = pd.factorize(df["proc"])
         df["competitive"] = ~df["proc"].str.contains("sans publicit", case=False, na=False)
-        df["known"] = df["date"]
+        # Day a contract became public: its publication in the open data, never before the notification.
+        # Publication dates in the future are data errors.
+        pub = df["pubdate"].where(df["pubdate"] <= pd.Timestamp.now())
+        df["known"] = pub.fillna(df["date"]).where(lambda k: k >= df["date"], df["date"])
         self.df = df
         self.na_dept = int(df.loc[df["dept"] == "NA", "d"].iloc[0]) if (df["dept"] == "NA").any() else -1
         self._code = {name: {v: i for i, v in enumerate(idx)} for name, idx in
@@ -181,7 +184,7 @@ class Engine:
 
     # ------------------------------------------------------------ block
     def build_block(self, T: pd.DataFrame, start: pd.Timestamp) -> tuple[pd.DataFrame, pd.DataFrame]:
-        """Pairs (query, candidate firm) with features. History = contracts notified before `start`."""
+        """Pairs (query, candidate firm) with features. History = contracts public before `start`."""
         start = pd.Timestamp(start)
         df = self.df
         H = df[df["known"] < start].copy()

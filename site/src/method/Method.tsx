@@ -36,7 +36,8 @@ export function Method({ meta }: { meta: Meta | null }) {
         <h2>Ce que ça vaut</h2>
         <p>
           Sur <N>{v(m?.test_queries)}</N> appels d'offres de <N>2026</N>, le gagnant est dans les 5 favoris dans <N>{p(m?.top5)}</N> des
-          cas. Le premier favori gagne dans <N>{p(m?.top1)}</N> des cas. Un favori n'est pas un gagnant{NBSP}: dans près de deux cas sur
+          cas. Le premier favori gagne dans <N>{p(m?.top1)}</N> des cas. Pour chacun, le modèle n'a eu que les données publiques au
+          moment où l'avis est paru. Un favori n'est pas un gagnant{NBSP}: dans près de deux cas sur
           trois, c'est une autre entreprise qui l'emporte.
         </p>
         <p>

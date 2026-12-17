@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { copy, reasonLines } from '../lib/copy';
-import { day, isUrgent, lotNumber, NBSP, NNBSP, pct, time } from '../lib/format';
+import { day, isPast, isUrgent, lotNumber, NBSP, NNBSP, pct, time } from '../lib/format';
 import { href } from '../lib/router';
 import type { Lot, Tender } from '../lib/types';
 import { Highlight } from './Highlight';
@@ -12,6 +12,7 @@ export function TenderPanel({ tender: t, full = false }: { tender: Tender; full?
   const many = t.lots.length > LOTS_SHOWN && !full;
   const lots = many && !allLots ? t.lots.slice(0, LOTS_SHOWN) : t.lots;
   const urgent = isUrgent(t.deadline);
+  const closed = isPast(t.deadline);
   const hour = time(t.deadline);
   const titleId = `t-${t.id}`;
 
@@ -23,9 +24,9 @@ export function TenderPanel({ tender: t, full = false }: { tender: Tender; full?
           <span className="ph-buyer-name">{t.buyer || 'Acheteur non précisé'}</span>
         </div>
         <div className="ph-deadline">
-          <span className="tag">{copy.tender.deadline}</span>
+          <span className="tag">{closed ? copy.tender.closed : copy.tender.deadline}</span>
           {t.deadline ? (
-            <span className={urgent ? 'ph-date urgent' : 'ph-date'}>
+            <span className={urgent ? 'ph-date urgent' : closed ? 'ph-date closed' : 'ph-date'}>
               <time dateTime={t.deadline}>{day(t.deadline)}</time>
               {hour && <span className="ph-hour">{hour}</span>}
             </span>
