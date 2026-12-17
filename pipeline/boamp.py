@@ -194,6 +194,44 @@ def parse_notice(rec, j=None):
     return None, [], []
 
 
+def buyer_postcode(j: dict) -> str:
+    """Postal code of the buyer when the notice gives it, "" otherwise."""
+    if "FNSimple" in j:
+        org = j["FNSimple"].get("organisme") or {}
+        return re.sub(r"\D", "", str(org.get("cp") or ""))[:5]
+    if "EFORMS" in j:
+        cn = next(iter(j["EFORMS"].values()))
+        party = as_list(cn.get("cac:ContractingParty"))
+        ident = ((party[0].get("cac:Party") or {}).get("cac:PartyIdentification") or {}) if party else {}
+        ref = text_of(ident.get("cbc:ID")) if isinstance(ident, dict) else ""
+        for org in find_all(cn.get("ext:UBLExtensions"), "efac:Company", []):
+            for c in as_list(org):
+                pid = c.get("cac:PartyIdentification") if isinstance(c, dict) else None
+                if ref and isinstance(pid, dict) and text_of(pid.get("cbc:ID")) == ref:
+                    zones = find_all(c.get("cac:PostalAddress"), "cbc:PostalZone", [])
+                    return re.sub(r"\D", "", text_of(zones[0]) if zones else "")[:5]
+    return ""
+
+
+def pick_dept(codes: list, postcode: str) -> tuple[str, list, bool]:
+    """Department of a notice, the departments it lists, and whether the choice is certain.
+
+    BOAMP lists the department of the works together with neighbouring departments where the notice is also
+    shown, sorted by code: the first one is often the wrong one. The buyer postal code decides when it is in the list.
+    """
+    codes = [c for c in dict.fromkeys(norm_dept(c) for c in codes) if c != "NA"]
+    cp_dept = "NA"
+    if len(postcode) == 5:
+        cp_dept = norm_dept(postcode[:3] if postcode[:2] in ("97", "98") else postcode[:2])
+    if cp_dept != "NA" and (cp_dept in codes or not codes):
+        return cp_dept, codes, True
+    if len(codes) == 1:
+        return codes[0], codes, True
+    if not codes:
+        return "NA", codes, False
+    return codes[0], codes, False
+
+
 # "Lot 3 : ...", "Lot n°3 - ...", "03 : ...", "2) ...". A bare leading number needs a separator after it.
 _LOT_NUM = re.compile(r"^\s*(?:lot\s*(?:n\s*[°ºo]?\s*|num[ée]ro\s*)?(\d{1,3})\b|(\d{1,3})\s*[:)\-.])", re.IGNORECASE)
 
@@ -236,8 +274,12 @@ def procedure_display(rec: dict, keys: list) -> str:
     return libelle[:1].upper() + libelle[1:].lower()
 
 
-def parse_notices(path: Path) -> pd.DataFrame:
-    """One row per (notice, lot) from the downloaded JSONL. Notices without a 14-digit buyer SIRET are dropped."""
+def parse_notices(path: Path, keep_without_siret: bool = False) -> pd.DataFrame:
+    """One row per (notice, lot) from the downloaded JSONL.
+
+    Notices without a 14-digit buyer SIRET are dropped, unless `keep_without_siret` is true: they are then kept
+    with `buyer_siren` = "".
+    """
     rows = []
     with open(path, encoding="utf-8") as fh:
         for line in fh:
@@ -251,7 +293,9 @@ def parse_notices(path: Path) -> pd.DataFrame:
             siret, lots, keys = parse_notice(rec, j)
             siret = re.sub(r"\D", "", siret or "")
             if len(siret) != 14:
-                continue
+                if not keep_without_siret or not lots:
+                    continue
+                siret = ""
             title = " ".join(html.unescape(rec.get("objet") or "").split())  # the export keeps some HTML entities
             lots = [(" ".join(html.unescape(t).split())[:LOT_TITLE_MAX], re.sub(r"\D", "", c or "")[:8], n) for t, c, n in lots]
             # A lot titled like the notice is not a named lot
@@ -261,19 +305,19 @@ def parse_notices(path: Path) -> pd.DataFrame:
                 numbers = [0]
             else:
                 numbers = _lot_numbers([n for _, _, n in lots])
-            depts = rec.get("code_departement") or []
+            dept, dept_codes, dept_sure = pick_dept(rec.get("code_departement") or [], buyer_postcode(j))
             base = {
                 "idweb": rec["idweb"], "published": rec.get("dateparution") or "",
                 "deadline": rec.get("datelimitereponse") or "", "buyer_name": html.unescape(rec.get("nomacheteur") or ""),
-                "buyer_siren": siret[:9], "dept": norm_dept(depts[0] if depts else ""), "title": title,
+                "buyer_siren": siret[:9], "dept": dept, "dept_codes": dept_codes, "dept_sure": dept_sure, "title": title,
                 "proc": proc_of(rec, keys), "procedure": procedure_display(rec, keys),
                 "url": rec.get("url_avis") or "", "trades": list(rec.get("descripteur_libelle") or []),
             }
             for (lot_title, cpv, _), n in zip(lots, numbers):
                 rows.append({**base, "lot_n": n, "lot_title": lot_title, "cpv": cpv,
                              "text": f"{title} - {lot_title}" if lot_title else title})
-    cols = ["idweb", "published", "deadline", "buyer_name", "buyer_siren", "dept", "title", "lot_n", "lot_title",
-            "cpv", "proc", "procedure", "url", "trades", "text"]
+    cols = ["idweb", "published", "deadline", "buyer_name", "buyer_siren", "dept", "dept_codes", "dept_sure", "title",
+            "lot_n", "lot_title", "cpv", "proc", "procedure", "url", "trades", "text"]
     df = pd.DataFrame(rows, columns=cols)
     return df.drop_duplicates(["idweb", "lot_n"]).reset_index(drop=True)
 
