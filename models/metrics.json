@@ -1,0 +1,98 @@
+{
+ "val": {
+  "n": 26164,
+  "winner_in_candidates": 0.7654,
+  "incumbent": {
+   "top1": 0.0658,
+   "top5": 0.1884,
+   "top10": 0.2602
+  },
+  "full": {
+   "top1": 0.148,
+   "top5": 0.3515,
+   "top10": 0.4425
+  }
+ },
+ "test": {
+  "n": 65566,
+  "candidates_per_query": 266.2,
+  "winner_in_candidates": 0.7911,
+  "incumbent": {
+   "top1": 0.0717,
+   "top5": 0.209,
+   "top10": 0.2902
+  },
+  "full": {
+   "top1": 0.165,
+   "top5": 0.3829,
+   "top10": 0.4848
+  }
+ },
+ "test_notice_lot_identified": {
+  "n": 2129,
+  "winner_in_candidates": 0.7778,
+  "incumbent": {
+   "top1": 0.0672,
+   "top5": 0.1973,
+   "top10": 0.2795
+  },
+  "full": {
+   "top1": 0.1559,
+   "top5": 0.3673,
+   "top10": 0.4688
+  }
+ },
+ "incumbent_top5_notice": 0.1973,
+ "trees": 293,
+ "lgb_valid": {
+  "ndcg@1": 0.1933,
+  "ndcg@5": 0.3312
+ },
+ "calibration_check": {
+  "n": 2129,
+  "mean_psum_top5": 0.3799,
+  "actual_top5_rate": 0.3673,
+  "by_tercile": [
+   {
+    "tercile": 1,
+    "n": 710,
+    "psum_min": 0.0484,
+    "psum_max": 0.2956,
+    "mean_psum_top5": 0.2152,
+    "actual_top5_rate": 0.2183
+   },
+   {
+    "tercile": 2,
+    "n": 709,
+    "psum_min": 0.2956,
+    "psum_max": 0.4344,
+    "mean_psum_top5": 0.3637,
+    "actual_top5_rate": 0.3315
+   },
+   {
+    "tercile": 3,
+    "n": 710,
+    "psum_min": 0.4346,
+    "psum_max": 0.8897,
+    "mean_psum_top5": 0.5609,
+    "actual_top5_rate": 0.5521
+   }
+  ]
+ },
+ "firms": 51483,
+ "contracts": 617372,
+ "train_quarters": [
+  "2024-07-01",
+  "2024-10-01",
+  "2025-01-01",
+  "2025-04-01",
+  "2025-07-01"
+ ],
+ "val_quarter": "2025-10-01",
+ "test_quarters": [
+  "2026-01-01",
+  "2026-04-01",
+  "2026-07-01",
+  "2026-10-01"
+ ]
+}
