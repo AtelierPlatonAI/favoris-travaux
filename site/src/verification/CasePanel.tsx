@@ -15,7 +15,7 @@ export function CasePanel({ c, onPrev, onNext, position }: Props) {
   const status = statusOf(c);
   const winnerSiren = c.winner?.siren;
   return (
-    <article className="panel case" aria-live="polite" aria-labelledby="cas-titre">
+    <article className="panel case" aria-labelledby="cas-titre">
       <header className="panel-head">
         <div className="ph-buyer">
           <span className="tag">{copy.tender.buyer}</span>
@@ -28,7 +28,7 @@ export function CasePanel({ c, onPrev, onNext, position }: Props) {
           </span>
         </div>
       </header>
-      <div className="panel-body">
+      <div className="panel-body" aria-live="polite">
         <h2 className="t-title" id="cas-titre">
           {c.title || "Appel d'offres sans intitulé"}
         </h2>
@@ -74,7 +74,7 @@ export function CasePanel({ c, onPrev, onNext, position }: Props) {
         <section className="case-winner">
           <h3 className="tag">{copy.verification.winner}</h3>
           <p className="case-name">{c.winner?.name ?? 'Non publié'}</p>
-          {c.winner?.siren && <p className="mono case-siren">SIREN {c.winner.siren.replace(/(\d{3})(\d{3})(\d{3})/, '$1 $2 $3')}</p>}
+          {c.winner?.siren && !c.winner.name.startsWith('SIREN ') && <p className="mono case-siren">SIREN {c.winner.siren.replace(/(\d{3})(\d{3})(\d{3})/, '$1 $2 $3')}</p>}
         </section>
       </div>
       <nav className="case-nav" aria-label="Autres cas">
