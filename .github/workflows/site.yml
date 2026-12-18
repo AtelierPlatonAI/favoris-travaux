@@ -1,0 +1,70 @@
+# When the site code changes: rebuild it with the favorites of the last nightly run and deploy. About one minute.
+# Nothing is computed here: the JSON files come from site-data.tar.gz, saved in the release by the nightly workflow.
+name: site
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "site/**"
+      - ".github/workflows/site.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# Same group as the nightly workflow: the two never deploy at the same time.
+concurrency:
+  group: data
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Site data of the last nightly run
+        run: |
+          gh release download data --pattern site-data.tar.gz --dir .
+          rm -rf site/public/data
+          tar -xzf site-data.tar.gz -C site/public
+          rm site-data.tar.gz
+      - name: Refuse sample or empty data
+        run: |
+          python3 - <<'PY'
+          import json
+          meta = json.load(open("site/public/data/meta.json"))
+          assert not meta.get("sample"), "sample data must never be deployed"
+          assert meta["open_tenders"] > 500, meta["open_tenders"]  # about 1,500 on a usual day
+          PY
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+      - name: Build the site
+        working-directory: site
+        env:
+          SITE_URL: https://atelierplatonai.github.io/favoris-travaux/
+        run: |
+          npm ci
+          npm run build
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site/dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

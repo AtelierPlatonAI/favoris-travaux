@@ -54,10 +54,12 @@ jobs:
           assert not meta.get("sample"), "sample data must never be deployed"
           assert meta["open_tenders"] > 500, meta["open_tenders"]  # about 1,500 on a usual day
           PY
-      - name: Save caches and the predictions archive
+      - name: Save caches, the predictions archive and the site data
+        # site-data.tar.gz lets the "site" workflow redeploy a visual change without computing anything
         run: |
+          tar -czf data/site-data.tar.gz -C site/public data
           gh release upload data data/names.json data/predictions.parquet data/buyers.parquet \
-            data/notices.jsonl.gz data/notices_date.txt --clobber
+            data/notices.jsonl.gz data/notices_date.txt data/site-data.tar.gz --clobber
       - uses: actions/setup-node@v7
         with:
           node-version: 22

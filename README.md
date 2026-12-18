@@ -22,7 +22,8 @@ Un favori n'est pas un gagnant : dans près de deux cas sur trois, c'est une aut
 - Un modèle de classement (LightGBM LambdaRank) les ordonne. Il a appris sur les marchés de 2024 et 2025, et il a été
   testé sur ceux de 2026.
 - Chaque nuit, une tâche GitHub Actions récupère les avis ouverts, recalcule les favoris et republie le site. Chaque
-  semaine, une autre ajoute les nouveaux marchés attribués.
+  semaine, une autre ajoute les nouveaux marchés attribués. Quand seul le code du site change, une troisième le
+  republie en une minute avec les derniers favoris calculés.
 - Pas de base de données : le site lit des fichiers JSON.
 
 ## Organisation
