@@ -9,7 +9,9 @@ predictions.parquet (archive of the forecasts, one per notice and lot, made the 
 """
 import argparse
 import datetime
+import gzip
 import html
+import http.client
 import json
 import os
 import re
@@ -32,6 +34,7 @@ N_EVIDENCE = 2
 EVIDENCE_TITLE_MAX = 160
 EVIDENCE_POOL = 8      # nearest contracts looked at before removing repeated titles
 DEFAULT_NAME_REQUESTS = 4000
+MAX_NOTICES_AGE = 3   # days: older saved notices are not used when BOAMP does not answer
 SUM_TOLERANCE = 2e-4   # `confidence` is the sum of five `p` rounded to 4 decimals
 
 STEPS: dict[str, float] = {}
@@ -536,6 +539,32 @@ def check(directory: Path) -> None:
 
 # ---------------------------------------------------------------------------------------------------------------
 
+def fetch_or_reuse(today: datetime.date, notices: Path, data_dir: Path) -> str:
+    """Download the open notices, and keep a copy for a night when BOAMP does not answer.
+
+    The BOAMP API has outages of several hours. The copy of a previous night is then used, when it is at most
+    MAX_NOTICES_AGE days old: the tenders closed since then are dropped as usual, only the new ones are missing.
+    Returns the day the notices were downloaded.
+    """
+    saved, stamp = data_dir / "notices.jsonl.gz", data_dir / "notices_date.txt"
+    try:
+        boamp.fetch_open_notices(today, notices, max_tries=5)
+    except (OSError, http.client.HTTPException, EOFError) as exc:
+        last = stamp.read_text().strip() if stamp.exists() and saved.exists() else ""
+        if not last or (today - datetime.date.fromisoformat(last)).days > MAX_NOTICES_AGE:
+            raise
+        print(f"BOAMP does not answer ({type(exc).__name__}): using the notices downloaded on {last}")
+        with gzip.open(saved, "rb") as src, open(notices, "wb") as dst:
+            shutil.copyfileobj(src, dst)
+        return last
+    tmp = saved.with_name(saved.name + ".tmp")
+    with open(notices, "rb") as src, gzip.open(tmp, "wb", compresslevel=6) as dst:
+        shutil.copyfileobj(src, dst)
+    tmp.replace(saved)
+    stamp.write_text(today.isoformat() + "\n")
+    return today.isoformat()
+
+
 def run(args) -> None:
     today = datetime.date.fromisoformat(args.today) if args.today else datetime.date.today()
     data_dir = Path(args.data_dir)
@@ -544,8 +573,7 @@ def run(args) -> None:
     with tempfile.TemporaryDirectory(prefix="favoris-live-") as tmpdir:
         notices = Path(args.notices) if args.notices else Path(tmpdir) / "notices.jsonl"
         with step("download"):
-            if not args.notices:
-                boamp.fetch_open_notices(today, notices)
+            stats["notices_date"] = today.isoformat() if args.notices else fetch_or_reuse(today, notices, data_dir)
             with open(notices, encoding="utf-8") as fh:
                 stats["notices_downloaded"] = sum(1 for line in fh if line.strip())
         with step("parse and buyers"):
@@ -576,6 +604,7 @@ def run(args) -> None:
         known_buyers = set(eng.df["buyer"].unique())
         tenders = build_tenders(lots, top, evidence, resolved, known_buyers, today)
         meta = build_meta(tenders, eng, today)
+        meta["notices_date"] = stats["notices_date"]  # day the notices were downloaded from BOAMP
         size = write_outputs(Path(args.out), meta, tenders, build_scoreboard(cases, resolved))
     with step("archive"):
         new_pairs, total_rows = update_archive(data_dir / "predictions.parquet", lots, top, today)

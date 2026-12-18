@@ -69,14 +69,14 @@ def _open_stream(url: str):
     return resp, resp
 
 
-def fetch_open_notices(today: datetime.date, out_path: Path) -> int:
+def fetch_open_notices(today: datetime.date, out_path: Path, max_tries: int = MAX_TRIES) -> int:
     """Download the open works tenders (deadline today or later) as JSONL. Returns the number of notices."""
     out_path = Path(out_path)
     out_path.parent.mkdir(parents=True, exist_ok=True)
     where = f"type_marche='TRAVAUX' and nature='APPEL_OFFRE' and datelimitereponse>=date'{today.isoformat()}'"
     url = EXPORT_URL + "?" + urllib.parse.urlencode({"where": where, "select": SELECT})
     tmp = out_path.with_name(out_path.name + ".part")
-    for attempt in range(1, MAX_TRIES + 1):
+    for attempt in range(1, max_tries + 1):
         resp = None
         try:
             resp, stream = _open_stream(url)
@@ -93,10 +93,10 @@ def fetch_open_notices(today: datetime.date, out_path: Path) -> int:
             code = getattr(exc, "code", None)
             if code is not None and code < 500 and code != 429:
                 raise  # client error that a retry will not fix
-            if attempt == MAX_TRIES:
+            if attempt == max_tries:
                 raise
             wait = min(30 * 2 ** (attempt - 1), 600)
-            print(f"download failed ({type(exc).__name__}), retry {attempt}/{MAX_TRIES - 1} in {wait}s")
+            print(f"download failed ({type(exc).__name__}), retry {attempt}/{max_tries - 1} in {wait}s")
             time.sleep(wait)
         finally:
             if resp is not None:

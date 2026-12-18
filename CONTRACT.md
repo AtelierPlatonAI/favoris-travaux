@@ -31,6 +31,9 @@ incumbent rule). `research/` is read-only reference code.
 - `titles.parquet`: column `title`; row position = `title_id`.
 - `title_emb.npy`: float16 `[n_titles, 768]`, L2-normalised e5 embeddings of the titles.
 - `backtest/`: links between 2026 contracts and their BOAMP notice (`ref_*`, `alt_*`, `trainref_*`, `trainalt_*`).
+- Written by `pipeline.live` at each run: `names.json` (company names by SIREN), `buyers.parquet` (buyer name and
+  department to SIREN), `predictions.parquet` (first prediction made for each open lot, never rewritten),
+  `notices.jsonl.gz` and `notices_date.txt` (last notices downloaded from BOAMP, used when BOAMP does not answer).
 
 ## Engine API (`pipeline/engine.py`)
 
@@ -71,12 +74,14 @@ All files are UTF-8, compact. Dates are ISO strings. SIREN are strings.
 
 `meta.json`
 ```json
-{"generated_at": "2026-12-18T04:10:00Z", "history_until": "2026-12-05",
+{"generated_at": "2026-12-18T04:10:00Z", "notices_date": "2026-12-18", "history_until": "2026-12-05",
  "open_tenders": 1517, "open_lots": 4980,
  "departments": [{"code": "59", "name": "Nord", "tenders": 42, "lots": 130}],
  "model": {"test_queries": 2129, "test_period": "2026", "top1": 0.156, "top5": 0.367, "top10": 0.469,
            "incumbent_top5": 0.197, "recall": 0.791, "firms": 51483, "contracts": 617372}}
 ```
+`notices_date` is the day the notices were downloaded from BOAMP (an earlier day than `generated_at` when BOAMP did
+not answer and the saved notices of a previous run were used).
 `departments` lists every department that has at least one open tender. Corsica uses the code "20".
 Development fixtures carry `"sample": true` in `meta.json`; real pipeline output never has this key.
 `site/public/data/` is not committed: the pipeline regenerates it.

@@ -21,6 +21,8 @@ export interface ModelStats {
 
 export interface Meta {
   generated_at: string;
+  // Day the notices were downloaded from BOAMP; "" in older files.
+  notices_date: string;
   history_until: string;
   open_tenders: number;
   open_lots: number;

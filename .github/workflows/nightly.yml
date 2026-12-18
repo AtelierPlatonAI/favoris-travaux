@@ -1,9 +1,11 @@
-# Every night: open tenders from BOAMP, favorites, JSON files, site build, GitHub Pages deploy.
+# Twice a day: open tenders from BOAMP, favorites, JSON files, site build, GitHub Pages deploy.
+# Two runs because the BOAMP API has outages of several hours; without it, the notices of the last run are used.
 name: nightly
 
 on:
   schedule:
     - cron: "17 3 * * *"
+    - cron: "47 10 * * *"
   workflow_dispatch:
 
 permissions:
@@ -53,7 +55,9 @@ jobs:
           assert meta["open_tenders"] > 500, meta["open_tenders"]  # about 1,500 on a usual day
           PY
       - name: Save caches and the predictions archive
-        run: gh release upload data data/names.json data/predictions.parquet data/buyers.parquet --clobber
+        run: |
+          gh release upload data data/names.json data/predictions.parquet data/buyers.parquet \
+            data/notices.jsonl.gz data/notices_date.txt --clobber
       - uses: actions/setup-node@v7
         with:
           node-version: 22

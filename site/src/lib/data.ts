@@ -80,6 +80,7 @@ export async function loadMeta(): Promise<Meta> {
   const model = obj(m.model);
   return {
     generated_at: str(m.generated_at),
+    notices_date: str(m.notices_date),
     history_until: str(m.history_until),
     open_tenders: num(m.open_tenders) ?? 0,
     open_lots: num(m.open_lots) ?? 0,
