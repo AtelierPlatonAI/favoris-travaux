@@ -3,15 +3,31 @@ import { copy } from '../lib/copy';
 import { day, int, NBSP, NNBSP, pct, plural } from '../lib/format';
 import { href, reducedMotion } from '../lib/router';
 import type { Meta } from '../lib/types';
-import { FranceMap, MAP_NAMES, RAMP, EMPTY, classLabels, makeClasses } from './FranceMap';
+import { Planche } from '../components/Planche';
+import { Bar } from '../tender/Bar';
+import { FranceMap, MAP_NAMES, RAMP, classLabels, makeClasses } from './FranceMap';
 import { Search } from './Search';
 import { DeptSection } from './DeptSection';
-import { Highlight } from '../tender/Highlight';
+
+// The title keeps its text: only the word "favori" is cut out to carry the yellow underline.
+function Title() {
+  const t = copy.home.title;
+  const at = t.indexOf('favori');
+  if (at < 0) return <>{t}</>;
+  return (
+    <>
+      {t.slice(0, at)}
+      <span className="mark">favori</span>
+      {t.slice(at + 'favori'.length)}
+    </>
+  );
+}
 
 export function Home({ meta, dept }: { meta: Meta | null; dept: string | null }) {
   const counts = useMemo(() => Object.fromEntries((meta?.departments ?? []).map((d) => [d.code, d.tenders])), [meta]);
   const bounds = useMemo(() => makeClasses(Object.values(counts)), [counts]);
   const section = useRef<HTMLDivElement>(null);
+  const updated = meta ? meta.notices_date || meta.generated_at : '';
 
   // Clicking a department (or opening its link) brings its list into view.
   useEffect(() => {
@@ -25,36 +41,47 @@ export function Home({ meta, dept }: { meta: Meta | null; dept: string | null })
   return (
     <>
       <section className="hero wrap" aria-labelledby="titre">
-        <div className="hero-text">
-          <h1 id="titre" className="hero-title">
-            {copy.home.title}
+        <div className="hero-main">
+          <h1 id="titre" className="display hero-title">
+            <Title />
           </h1>
-          <div className="hero-intro">
-            <p className="hero-sub">{meta ? copy.home.subtitle(meta.model.contracts) : NBSP}</p>
-            {meta && (
-              <p className="hero-figures">
-                <span className="mono strong">{int(meta.open_tenders)}</span> appels d'offres ouverts,{' '}
-                <span className="mono strong">{int(meta.open_lots)}</span> lots. Mis à jour le{' '}
-                <time dateTime={meta.notices_date || meta.generated_at}>
-                  {day(meta.notices_date || meta.generated_at)}
-                </time>
-                .
-              </p>
-            )}
-          </div>
-          {meta && <Honesty meta={meta} />}
-          <div className="hero-search">
-            <Search />
-          </div>
+          {meta && (
+            <p className="hero-figures">
+              <span className="num">{int(meta.open_tenders)}</span> appels d'offres ouverts, <span className="num">{int(meta.open_lots)}</span>{' '}
+              lots. Mis à jour le <time dateTime={updated}>{day(updated)}</time>.
+            </p>
+          )}
         </div>
-        <div className="hero-map">
-          <FranceMap counts={counts} bounds={bounds} selected={dept} />
-          <Legend bounds={bounds} />
-        </div>
-        <div className="hero-list">
-          <DeptList meta={meta} selected={dept} />
+        <div className="hero-side">
+          <p className="hero-sub">{meta ? copy.home.subtitle(meta.model.contracts) : NBSP}</p>
+          {meta && <Worth meta={meta} />}
         </div>
       </section>
+
+      <div className="wrap">
+        <Planche
+          className="home-planche"
+          cells={[
+            { label: copy.planche.drawing, value: copy.planche.drawingMap, wide: true },
+            { label: copy.planche.notices, value: meta ? int(meta.open_tenders) : NBSP },
+            { label: copy.planche.lots, value: meta ? int(meta.open_lots) : NBSP },
+            { label: copy.planche.survey, value: meta ? <time dateTime={updated}>{day(updated)}</time> : NBSP },
+            { label: copy.planche.source, value: copy.planche.sourceValue },
+          ]}
+        >
+          <div className="home-draw">
+            <div className="home-map">
+              <FranceMap counts={counts} bounds={bounds} selected={dept} />
+              <Legend bounds={bounds} />
+            </div>
+            <DeptList meta={meta} selected={dept} />
+          </div>
+        </Planche>
+        <div className="home-search">
+          <Search />
+        </div>
+      </div>
+
       <div ref={section} className="dept-anchor" />
       {dept ? (
         <DeptSection key={dept} code={dept} meta={meta} />
@@ -67,95 +94,87 @@ export function Home({ meta, dept }: { meta: Meta | null; dept: string | null })
   );
 }
 
-function Honesty({ meta }: { meta: Meta }) {
+// What it is worth: two figures on the same scale, as on atelier-platon.ai.
+function Worth({ meta }: { meta: Meta }) {
   const { top5, incumbent_top5 } = meta.model;
+  // The phrases of the verification page, on the scale of 100 %.
+  const lower = (x: string) => x.charAt(0).toLowerCase() + x.slice(1);
+  const rows = [
+    { p: top5, label: copy.verification.bigCaption },
+    { p: incumbent_top5, label: lower(copy.verification.incumbent) },
+  ];
   return (
-    <aside className="honesty panel" aria-label="Ce que ça vaut">
-      <div className="panel-head small">
-        <span className="tag">Ce que ça vaut</span>
-        <span className="tag mono">
-          {int(meta.model.test_queries)} cas de {meta.model.test_period || '2026'}
-        </span>
-      </div>
-      <div className="honesty-body">
-        <dl className="honesty-bars">
-          <div>
-            <dt>Nos 5 favoris</dt>
-            <dd>
-              <Highlight p={top5} scale={0.5} className="honesty-hl">
-                <span className="honesty-n">
-                  {pct(top5)}
-                  {NNBSP}%
-                </span>
-              </Highlight>
+    <section className="worth" aria-label={copy.worth.label}>
+      <dl>
+        {rows.map((r) => (
+          <div key={r.label} className="worth-row">
+            <dt className="worth-n num">
+              {pct(r.p)}
+              {NNBSP}%
+            </dt>
+            <dd className="worth-label">{r.label}</dd>
+            <dd className="worth-bar">
+              <Bar p={r.p} scale={1} large />
             </dd>
           </div>
-          <div>
-            <dt>Qui a déjà travaillé pour l'acheteur</dt>
-            <dd>
-              <Highlight p={incumbent_top5} scale={0.5} className="honesty-hl muted">
-                <span className="honesty-n">
-                  {pct(incumbent_top5)}
-                  {NNBSP}%
-                </span>
-              </Highlight>
-            </dd>
-          </div>
-        </dl>
-        <p>{copy.home.honesty(top5, incumbent_top5)}</p>
-        <p>
-          <a href={href.verification} className="arrow-link">
-            {copy.home.honestyLink}
-            <span aria-hidden="true"> →</span>
-          </a>
-        </p>
-      </div>
-    </aside>
+        ))}
+      </dl>
+      <p className="worth-note">{copy.verification.subtitle(meta.model.test_queries)}</p>
+      <p>
+        <a href={href.verification} className="link-arrow">
+          {copy.home.honestyLink}
+        </a>
+      </p>
+    </section>
   );
 }
 
 function Legend({ bounds }: { bounds: number[] }) {
   const labels = classLabels(bounds);
   return (
-    <figure className="legend">
-      <figcaption className="tag">{copy.home.legend}</figcaption>
+    <div className="legend">
+      <p className="cote">{copy.home.legend}</p>
       <ul>
         <li>
-          <span className="sw" style={{ background: EMPTY }} />
-          <span className="mono">0</span>
+          <span className="sw sw-zero" />
+          <span className="cote">{copy.planche.none}</span>
         </li>
         {labels.map((l, i) => (
           <li key={i}>
             <span className="sw" style={{ background: RAMP[i] }} />
-            <span className="mono">{l}</span>
+            <span className="cote">{l}</span>
           </li>
         ))}
       </ul>
-    </figure>
+    </div>
   );
 }
 
-const LIST_SHORT = 12;
+const LIST_SHORT = 15;
 
+// The nomenclature of the drawing: the departments, sorted by number of tenders.
 function DeptList({ meta, selected }: { meta: Meta | null; selected: string | null }) {
   const [open, setOpen] = useState(false);
-  if (!meta) return null;
+  if (!meta) return <div className="nomenclature" />;
   const all = [...meta.departments].sort((a, b) => b.tenders - a.tenders || a.code.localeCompare(b.code));
   const max = all[0]?.tenders || 1;
   const shown = open ? all : all.slice(0, LIST_SHORT);
   return (
-    <nav className="dept-list" aria-label="Départements, du plus au moins d'appels d'offres">
-      <p className="tag">Départements</p>
+    <nav className={open ? 'nomenclature is-open' : 'nomenclature'} aria-label="Départements, du plus au moins d'appels d'offres">
+      <div className="nomenclature-head">
+        <p className="cote">{copy.planche.nomenclature}</p>
+        <p className="cote nomenclature-sort">{copy.planche.sortedBy}</p>
+      </div>
       <ol>
         {shown.map((d) => (
           <li key={d.code}>
             <a href={href.dept(d.code)} aria-current={d.code === selected ? 'page' : undefined}>
-              <span className="mono dl-code">{d.code}</span>
+              <span className="dl-code num">{d.code}</span>
               <span className="dl-name">{d.name || MAP_NAMES[d.code] || d.code}</span>
               <span className="dl-bar" aria-hidden="true">
                 <span style={{ width: `${(100 * d.tenders) / max}%` }} />
               </span>
-              <span className="mono dl-n">{int(d.tenders)}</span>
+              <span className="dl-n num">{int(d.tenders)}</span>
             </a>
           </li>
         ))}

@@ -19,8 +19,8 @@ interface Props {
 }
 
 function geometry(width: number) {
-  const size = width >= 640 ? 12 : 9;
-  const gap = 2;
+  const size = width >= 640 ? 11 : 8;
+  const gap = width >= 640 ? 3 : 2;
   const pitch = size + gap;
   const cols = Math.max(10, Math.floor((width + gap) / pitch));
   return { size, gap, pitch, cols };
@@ -36,7 +36,7 @@ const Squares = memo(function Squares({ cases, cols, pitch, size, wave }: { case
         const col = i % cols;
         const row = Math.floor(i / cols);
         const s = statusOf(c);
-        const inset = s === 'absent' ? 0.75 : 0;
+        const inset = s === 'absent' ? 0.5 : 0;
         return (
           <rect
             key={c.id + i}
@@ -176,12 +176,12 @@ export function Tiling({ cases, selected, onOpen, animate }: Props) {
           }}
           role="presentation"
         >
-          <span className="mono">{day(hc.awarded)}</span>
+          <span className="num">{day(hc.awarded)}</span>
           <strong>{hc.buyer}</strong>
           <span>{statusText(hc)}</span>
         </div>
       )}
-      {cases.length === 0 && <p className="empty">Aucun cas pour ce filtre.</p>}
+      {cases.length === 0 && <p className="tiling-empty">Aucun cas pour ce filtre.</p>}
     </div>
   );
 }

@@ -39,11 +39,15 @@ export function App() {
   else
     page = (
       <section className="wrap notice-page">
-        <h1 className="page-title">Page introuvable</h1>
-        <p>Cette adresse ne correspond à aucune page du site.</p>
-        <p>
-          <a href={href.home}>Revenir à la carte</a>
-        </p>
+        <h1 className="display">Page introuvable</h1>
+        <div className="note">
+          <p className="note-title">Cette adresse ne correspond à aucune page du site.</p>
+          <p>
+            <a href={href.home} className="link-arrow">
+              Revenir à la carte
+            </a>
+          </p>
+        </div>
       </section>
     );
 

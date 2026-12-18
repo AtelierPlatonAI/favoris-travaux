@@ -1,341 +1,337 @@
-/* Tender panel: the site board written before the award. */
-.ph-buyer {
+/* The tender card (fiche): paper sheet, 1px rules, no shadow. Also used by the verification case. */
+
+.fiche {
+  background: var(--feuille);
+  border: 1px solid var(--ligne);
+  border-radius: var(--radius);
+}
+.fiche-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.75rem 2rem;
+  padding: 1.1rem 1.5rem 1rem;
+  border-bottom: 1px solid var(--ligne);
+}
+.fh-buyer {
   min-width: 0;
 }
-.ph-buyer-name {
+.fh-name {
   display: block;
-  margin-top: 2px;
-  font-family: var(--f-display);
-  font-weight: 800;
-  font-size: 22px;
-  line-height: 1.05;
-  letter-spacing: 0.01em;
-  text-transform: uppercase;
+  margin-top: 0.2rem;
+  font-weight: 650;
+  font-size: 1.125rem;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
   overflow-wrap: anywhere;
 }
-.ph-deadline {
+.fh-date-cell {
   flex: none;
   text-align: right;
 }
-.ph-date {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 10px;
-  margin-top: 2px;
-  font-family: var(--f-mono);
-  font-weight: 500;
-  font-size: 17px;
-  line-height: 24px;
+.fh-date-cell .cote {
+  margin-bottom: 0.2rem;
+}
+.fh-date {
+  display: inline-block;
+  font-weight: 650;
+  font-size: 1.125rem;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-.ph-hour {
-  font-weight: 400;
-  font-size: 14px;
-  color: var(--trait);
+.fh-hour {
+  font-weight: 500;
 }
-.ph-date.urgent {
-  background: var(--rubalise);
-  color: #fff;
-  padding: 0 8px;
-  margin-right: -8px;
-  border-radius: 2px;
+/* Less than 3 days left: a yellow pill, ink text. */
+.fh-date.is-urgent {
+  padding: 0.05rem 0.5rem;
+  margin-right: -0.5rem;
+  border-radius: var(--radius);
+  background: var(--jaune);
 }
-.ph-date.urgent .ph-hour {
-  color: #fff;
-}
-.ph-date.closed {
-  color: var(--trait);
+.fh-date.is-closed {
+  color: var(--encre-douce);
+  font-weight: 500;
 }
 
-.tender .panel-body,
-.case .panel-body {
-  padding: 16px 20px 16px;
+.fiche-body {
+  padding: 1.25rem 1.5rem 1.35rem;
 }
 .t-title {
-  font-family: var(--f-sans);
+  max-width: 52rem;
   font-weight: 600;
-  font-size: 19px;
+  font-size: 1.25rem;
   line-height: 1.35;
-  max-width: 80ch;
+  letter-spacing: -0.012em;
   overflow-wrap: anywhere;
+  text-wrap: pretty;
 }
 .t-title a {
   text-decoration: none;
+  transition: color var(--ease);
 }
 .t-title a:hover {
+  color: var(--bleu);
   text-decoration: underline;
   text-decoration-thickness: 1px;
 }
 .t-meta {
-  margin-top: 6px;
   display: flex;
   flex-wrap: wrap;
-  font-size: 14px;
-  color: var(--ardoise);
+  margin-top: 0.4rem;
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  color: var(--encre-douce);
 }
 .t-meta > span:not(:last-child)::after {
   content: '·';
-  margin: 0 8px;
+  margin: 0 0.5rem;
 }
-.t-meta a {
-  color: var(--bleu);
+.t-link {
+  margin-top: 0.6rem;
+  font-size: 0.9375rem;
 }
 .t-unknown {
-  margin-top: 12px;
-  font-size: 14px;
-  color: var(--ardoise);
-  padding-left: 12px;
-  border-left: 3px solid var(--trait);
-  max-width: 80ch;
+  margin-top: 1rem;
+  max-width: 52rem;
+  padding: 0.6rem 0.9rem;
+  border-radius: var(--radius);
+  background: var(--papier);
+  font-size: 0.9375rem;
+  color: var(--encre-douce);
 }
 
-/* Lots table. Fixed layout: the company column has the same width in every panel,
-   so the highlighter scale is common to the whole page. */
+/* Lots table. Fixed layout: the favorites column has the same width in every card,
+   so the bars share one scale on the page. */
 .lots {
   width: 100%;
   border-collapse: collapse;
   table-layout: fixed;
 }
-.c-n {
-  width: 112px;
-}
-.c-title {
-  width: 26%;
+.c-lot {
+  width: 34%;
 }
 .lots thead th {
+  display: table-cell;
   text-align: left;
-  font-weight: 600;
-  font-size: 11px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--ardoise);
-  padding: 8px 20px 6px;
-  border-top: 2px solid var(--bleu);
-  border-bottom: 1px solid var(--trait);
-}
-.lots thead th + th {
-  padding-left: 16px;
+  padding: 0.6rem 1.5rem 0.55rem;
+  border-top: 1px solid var(--ligne);
+  border-bottom: 1px solid var(--ligne);
+  background: var(--papier);
 }
 .lot > * {
   vertical-align: top;
-  border-bottom: 1px solid var(--trait);
-  padding-top: 14px;
-  padding-bottom: 12px;
+  padding-top: 1.1rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--ligne);
 }
 .lot:last-child > * {
   border-bottom: 0;
 }
-.lot-n {
+.lot-head {
   text-align: left;
-  padding-left: 20px;
-  padding-right: 8px;
-  font-family: var(--f-display);
-  font-weight: 800;
-  font-size: 20px;
-  line-height: 28px;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
-  white-space: nowrap;
+  font-weight: 400;
+  padding-left: 1.5rem;
+  padding-right: 1.5rem;
+}
+.lot-n {
+  color: var(--encre);
 }
 .lot-title {
-  padding-right: 16px;
-  font-size: 15px;
-  line-height: 1.4;
-  padding-top: 17px;
+  display: block;
+  margin-top: 0.3rem;
+  font-size: 0.9375rem;
+  line-height: 1.45;
   overflow-wrap: anywhere;
 }
 .lot-favs {
-  padding-left: 16px;
-  padding-right: 20px;
-  border-left: 1px solid var(--trait);
+  padding-left: 1.5rem;
+  padding-right: 1.5rem;
+  border-left: 1px solid var(--ligne);
 }
+
+/* A favorite: rank, full name, probability; the bar under them. */
 .favs {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-}
-.fav-line {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 52px;
-  align-items: start;
-  gap: 12px;
-}
-.fav-p {
-  text-align: right;
-  font-size: 15px;
-  font-weight: 500;
-  line-height: 28px;
-}
-.fav:not(.first) .fav-p {
-  line-height: 26px;
-}
-
-/* The highlighter. The stroke sits behind the first line of the name; its length is p on a common scale. */
-.hl {
-  position: relative;
-  display: block;
-  isolation: isolate;
-}
-.hl-stroke {
-  position: absolute;
-  z-index: -1;
-  left: -4px;
-  top: 3px;
-  height: 22px;
-  height: calc(1lh - 5px);
-  width: max(6px, calc(var(--hl, 1) * (100% + 4px)));
-  background: var(--jaune);
-  /* A chisel tip: slightly slanted ends, no blur. */
-  clip-path: polygon(0 6%, calc(100% - 3px) 0, 100% 100%, 3px 94%);
-}
-.hl-text {
-  position: relative;
-}
-.fav-name {
-  font-family: var(--f-display);
-  font-weight: 800;
-  font-size: 24px;
-  line-height: 28px;
-  letter-spacing: 0.01em;
-  text-transform: uppercase;
-  overflow-wrap: anywhere;
-}
-.fav:not(.first) .fav-name {
-  font-weight: 700;
-  font-size: 22px;
-  line-height: 26px;
-}
-.fav-why,
-.fav-ev {
-  margin-top: 2px;
-  font-size: 13px;
-  line-height: 1.45;
-  color: var(--ardoise);
-  max-width: 72ch;
-}
-.fav-ev {
-  margin-top: 0;
-}
-.same-buyer::before {
-  content: ', ';
-}
-.same-buyer {
-  color: var(--bleu);
-  font-weight: 600;
+  gap: 0.9rem;
 }
 .lot.is-open .favs {
-  gap: 14px;
+  gap: 1.15rem;
+}
+.fav {
+  display: grid;
+  grid-template-columns: 1.5rem minmax(0, 1fr) auto;
+  grid-template-areas:
+    'rank name p'
+    '. bar bar'
+    '. more more';
+  column-gap: 0.75rem;
+  align-items: baseline;
+}
+.fav-rank {
+  grid-area: rank;
+  color: var(--encre-douce);
+}
+.fav-name {
+  grid-area: name;
+  font-weight: 600;
+  font-size: 1rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.fav-p {
+  grid-area: p;
+  font-weight: 650;
+  font-size: 1rem;
+  text-align: right;
+  white-space: nowrap;
+}
+.fav-bar {
+  grid-area: bar;
+  margin-top: 0.45rem;
+}
+.fav-more {
+  grid-area: more;
+  margin-top: 0.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+.fav-why {
+  font-size: 0.875rem;
+  line-height: 1.45;
+  color: var(--encre-douce);
+}
+.fav-ev {
+  font-size: 0.875rem;
+  line-height: 1.45;
+  color: var(--encre-douce);
+}
+.fav-ev .voice {
+  font-size: 1.0625rem;
+  line-height: 1.35;
+  color: var(--encre);
+}
+.same-buyer {
+  display: inline-block;
+  margin-left: 0.5rem;
+  padding: 0 0.4rem;
+  border-radius: 2px;
+  background: var(--bleu-pale);
+  color: var(--bleu-profond);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.5;
+  vertical-align: 0.08em;
 }
 .lot-foot {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0 16px;
-  margin-top: 4px;
-  min-height: 32px;
-}
-.lot-foot .text-button {
-  min-height: 32px;
+  gap: 0 1.5rem;
+  margin-top: 0.35rem;
+  padding-left: 2.25rem;
 }
 .confidence {
-  font-size: 13px;
-  color: var(--ardoise);
   margin-left: auto;
+  padding-block: 0.6rem;
+  font-size: 0.875rem;
+  color: var(--encre-douce);
 }
-.confidence .mono {
-  color: var(--bleu);
-  font-weight: 500;
+.confidence .num {
+  color: var(--encre);
+  font-weight: 650;
 }
 .no-fav {
-  font-size: 14px;
-  color: var(--ardoise);
-  line-height: 28px;
+  font-size: 0.9375rem;
+  color: var(--encre-douce);
 }
 .only-mobile {
   display: none;
 }
 
 .more-lots {
-  display: block;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   width: 100%;
-  min-height: 48px;
+  min-height: 3.25rem;
+  padding: 0 1.5rem;
   border: 0;
-  border-top: 2px solid var(--bleu);
-  background: var(--panneau);
-  font-weight: 600;
-  font-size: 15px;
+  border-top: 1px solid var(--ligne);
+  border-radius: 0 0 var(--radius) var(--radius);
+  background: var(--feuille);
+  font-weight: 500;
+  font-size: 0.9375rem;
   text-align: left;
-  padding: 0 20px;
   cursor: pointer;
+  transition: background-color var(--ease);
+}
+.more-lots > span:first-child {
   text-decoration: underline;
-  text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.3em;
+  text-decoration-color: color-mix(in srgb, currentColor 35%, transparent);
 }
 .more-lots:hover {
   background: var(--papier);
+}
+.more-lots:hover > span:first-child {
+  text-decoration-color: currentColor;
+}
+.more-lots-sign {
+  color: var(--bleu);
 }
 .more-lots:focus-visible {
   outline-offset: -4px;
 }
 
-/* Standalone page */
+/* ---------- Standalone page ---------- */
+
 .tender-page {
-  padding-top: 32px;
+  padding-top: clamp(1rem, 3vw, 2rem);
 }
 .crumb {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 16px;
-  margin-bottom: 16px;
-  font-size: 15px;
+  gap: 1rem;
+  margin-bottom: 1rem;
 }
 .crumb a {
-  display: inline-flex;
+  min-height: 2.75rem;
   align-items: center;
-  min-height: 44px;
-  font-weight: 600;
-  gap: 4px;
 }
-.crumb .mono {
-  font-weight: 400;
-  color: var(--ardoise);
-}
-.crumb-id {
-  font-size: 13px;
-  color: var(--ardoise);
-}
-.empty-block p + p {
-  margin-top: 16px;
+.crumb .num {
+  color: var(--encre-douce);
 }
 
-/* Phones: the lots table becomes stacked blocks. */
-@media (max-width: 720px) {
-  .panel-head {
+/* ---------- Phones: the lots table becomes stacked blocks ---------- */
+
+@media (max-width: 47.99rem) {
+  .fiche-head {
     flex-direction: column;
-    gap: 8px;
-    padding: 12px 16px;
+    padding: 1rem 1.1rem 0.9rem;
   }
-  .panel-head.small {
-    flex-direction: row;
-    justify-content: space-between;
-  }
-  .ph-deadline {
+  .fh-date-cell {
     text-align: left;
   }
-  .ph-date.urgent {
+  .fh-date.is-urgent {
     margin-right: 0;
-    margin-left: -8px;
+    margin-left: -0.5rem;
   }
-  .ph-buyer-name {
-    font-size: 20px;
+  .fh-name,
+  .fh-date {
+    font-size: 1.0625rem;
   }
-  .tender .panel-body,
-  .case .panel-body {
-    padding: 14px 16px;
+  .fiche-body {
+    padding: 1rem 1.1rem 1.1rem;
   }
   .t-title {
-    font-size: 17px;
+    font-size: 1.125rem;
   }
   .lots,
   .lots tbody,
@@ -349,66 +345,34 @@
     display: none;
   }
   .lot {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    column-gap: 12px;
-    border-top: 1px solid var(--trait);
-    padding: 12px 16px 8px;
-  }
-  .lots tbody .lot:first-child {
-    border-top: 2px solid var(--bleu);
+    border-top: 1px solid var(--ligne);
+    padding: 1rem 1.1rem 0.5rem;
   }
   .lot > * {
     border: 0 !important;
     padding: 0 !important;
   }
-  .lot-n {
-    font-size: 18px;
-    line-height: 24px;
-  }
-  .lot-title {
-    padding-top: 2px !important;
-    font-size: 15px;
-    line-height: 20px;
-  }
   .lot-favs {
-    grid-column: 1 / -1;
-    margin-top: 10px;
+    margin-top: 0.9rem;
   }
   .only-mobile {
     display: block;
-    margin-bottom: 4px;
+    margin-bottom: 0.6rem;
   }
-  .fav-name {
-    font-size: 22px;
-    line-height: 26px;
-  }
-  .fav:not(.first) .fav-name {
-    font-size: 20px;
-    line-height: 24px;
-  }
-  .fav-p {
-    line-height: 26px;
-  }
-  .fav:not(.first) .fav-p {
-    line-height: 24px;
-  }
-  .fav-line {
-    grid-template-columns: minmax(0, 1fr) 44px;
-    gap: 8px;
+  .fav {
+    grid-template-columns: 1.25rem minmax(0, 1fr) auto;
+    column-gap: 0.6rem;
   }
   .lot-foot {
     flex-direction: column;
     align-items: flex-start;
-  }
-  .lot-foot .text-button {
-    min-height: 44px;
+    padding-left: 1.85rem;
   }
   .confidence {
     margin-left: 0;
-    padding-bottom: 6px;
+    padding-top: 0;
   }
   .more-lots {
-    padding: 0 16px;
+    padding: 0 1.1rem;
   }
 }

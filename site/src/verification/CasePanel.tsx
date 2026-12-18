@@ -15,20 +15,20 @@ export function CasePanel({ c, onPrev, onNext, position }: Props) {
   const status = statusOf(c);
   const winnerSiren = c.winner?.siren;
   return (
-    <article className="panel case" aria-labelledby="cas-titre">
-      <header className="panel-head">
-        <div className="ph-buyer">
-          <span className="tag">{copy.tender.buyer}</span>
-          <span className="ph-buyer-name">{c.buyer || 'Acheteur non précisé'}</span>
+    <article className="fiche case" aria-labelledby="cas-titre">
+      <header className="fiche-head">
+        <div className="fh-buyer">
+          <span className="cote">{copy.tender.buyer}</span>
+          <span className="fh-name">{c.buyer || 'Acheteur non précisé'}</span>
         </div>
-        <div className="ph-deadline">
-          <span className="tag">Attribué le</span>
-          <span className="ph-date">
+        <div className="fh-date-cell">
+          <span className="cote">{copy.awardedOn}</span>
+          <span className="fh-date">
             <time dateTime={c.awarded}>{day(c.awarded)}</time>
           </span>
         </div>
       </header>
-      <div className="panel-body" aria-live="polite">
+      <div className="fiche-body" aria-live="polite">
         <h2 className="t-title" id="cas-titre">
           {c.title || "Appel d'offres sans intitulé"}
         </h2>
@@ -36,7 +36,7 @@ export function CasePanel({ c, onPrev, onNext, position }: Props) {
           {c.lot && <span>{c.lot}</span>}
           {c.dept && (
             <span>
-              {MAP_NAMES[c.dept] ?? 'Département'} <span className="mono">{c.dept}</span>
+              {MAP_NAMES[c.dept] ?? 'Département'} <span className="num">{c.dept}</span>
             </span>
           )}
           {c.published && (
@@ -44,25 +44,22 @@ export function CasePanel({ c, onPrev, onNext, position }: Props) {
               {copy.tender.published} {day(c.published)}
             </span>
           )}
-          {c.id && <span className="mono">Avis {c.id}</span>}
+          {c.id && <span className="num">Avis {c.id}</span>}
         </p>
         <p className={`case-status st-${status}`}>{statusText(c)}</p>
       </div>
       <div className="case-cols">
         <section>
-          <h3 className="tag">{copy.verification.ours}</h3>
+          <h3 className="cote">{copy.verification.ours}</h3>
           {c.favorites.length ? (
             <ol className="case-favs">
               {c.favorites.map((f, i) => {
                 const won = !!winnerSiren && f.siren === winnerSiren;
                 return (
                   <li key={f.siren || i} className={won ? 'won' : undefined}>
-                    <span className="mono case-rank">{i + 1}</span>
-                    <span className={won ? 'hl full' : 'case-name'}>
-                      {won && <span className="hl-stroke" aria-hidden="true" />}
-                      <span className="hl-text">{f.name}</span>
-                    </span>
-                    {won && <span className="sr-only"> (le gagnant)</span>}
+                    <span className="cote case-rank">{i + 1}</span>
+                    <span className="case-name">{f.name}</span>
+                    {won && <span className="chip-winner">{copy.winnerChip}</span>}
                   </li>
                 );
               })}
@@ -72,16 +69,18 @@ export function CasePanel({ c, onPrev, onNext, position }: Props) {
           )}
         </section>
         <section className="case-winner">
-          <h3 className="tag">{copy.verification.winner}</h3>
+          <h3 className="cote">{copy.verification.winner}</h3>
           <p className="case-name">{c.winner?.name ?? 'Non publié'}</p>
-          {c.winner?.siren && !c.winner.name.startsWith('SIREN ') && <p className="mono case-siren">SIREN {c.winner.siren.replace(/(\d{3})(\d{3})(\d{3})/, '$1 $2 $3')}</p>}
+          {c.winner?.siren && !c.winner.name.startsWith('SIREN ') && (
+            <p className="case-siren num">SIREN {c.winner.siren.replace(/(\d{3})(\d{3})(\d{3})/, '$1 $2 $3')}</p>
+          )}
         </section>
       </div>
       <nav className="case-nav" aria-label="Autres cas">
         <button type="button" className="nav-btn" onClick={onPrev} aria-label="Cas précédent">
           ←
         </button>
-        {position && <span className="mono">{position}</span>}
+        {position && <span className="num">{position}</span>}
         <button type="button" className="nav-btn" onClick={onNext} aria-label="Cas suivant">
           →
         </button>

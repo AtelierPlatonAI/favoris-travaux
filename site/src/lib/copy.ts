@@ -5,8 +5,38 @@ import type { Reasons } from './types';
 export const SITE_NAME = 'Favoris travaux';
 
 export const copy = {
-  nav: { map: 'Carte', verification: 'Vérification', method: 'Méthode' },
+  nav: { map: 'Carte', verification: 'Vérification', method: 'Méthode', atelier: 'atelier-platon.ai' },
   sample: "DONNÉES D'EXEMPLE",
+  atelier: { tool: 'Un outil' },
+  // Short interface labels: the drawing sheets (planches), their title blocks and keys.
+  planche: {
+    nomenclature: 'Nomenclature',
+    sortedBy: "Trié par nombre d'avis",
+    drawing: 'Dessin',
+    drawingMap: "Appels d'offres ouverts",
+    notices: 'Avis',
+    lots: 'Lots',
+    survey: 'Relevé',
+    source: 'Source',
+    sourceValue: 'BOAMP',
+    idf: 'Paris et petite couronne',
+    idfShort: 'Paris',
+    none: 'Aucun',
+    drawingTiling: 'Vérification 2026',
+    cases: 'Cas',
+    found: 'Trouvés',
+    outside: 'Hors des 5',
+    absent: 'Absents',
+    period: 'Période',
+    keyFound: 'Trouvé, dans les 5 favoris',
+    keyOutside: 'Gagnant hors des 5 favoris',
+    awarded: (from: string, to: string) => `Attribués du ${from} au ${to}`,
+  },
+  worth: { label: 'Ce que ça vaut' },
+  winnerChip: 'gagnant',
+  awardedOn: 'Attribué le',
+  searchLabel: 'Recherche',
+  sortLabel: 'Tri',
   home: {
     title: "Qui est favori pour chaque appel d'offres de travaux\u00a0?",
     subtitle: (contracts: number) =>
@@ -50,7 +80,7 @@ export const copy = {
     top1: 'Premier favori gagnant',
     top10: 'Gagnant dans les 10 premiers',
     incumbent: "En regardant seulement qui a déjà travaillé pour l'acheteur",
-    legend: "Chaque carré est un appel d'offres. En couleur\u00a0: le gagnant était dans les 5 favoris. Cliquez pour voir le détail.",
+    legend: "Chaque carré est un appel d'offres. En blanc\u00a0: le gagnant était dans les 5 favoris. Cliquez pour voir le détail.",
     ours: 'Nos 5 favoris',
     winner: 'Le gagnant',
     found: (rank: number) => `Trouvé, en position ${rank}`,

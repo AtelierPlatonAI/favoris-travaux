@@ -5,6 +5,7 @@ import { day, int, NNBSP, pct } from '../lib/format';
 import { reducedMotion } from '../lib/router';
 import type { ScoreCase, Scoreboard } from '../lib/types';
 import { LoadError, Loading } from '../components/Status';
+import { Planche } from '../components/Planche';
 import { Tiling, statusOf, type Status } from './Tiling';
 import { CasePanel } from './CasePanel';
 
@@ -15,10 +16,10 @@ export function Verification() {
   return (
     <section className="wrap verif" aria-labelledby="verif-titre">
       <header className="verif-head">
-        <h1 id="verif-titre" className="page-title">
+        <h1 id="verif-titre" className="display">
           {copy.verification.title}
         </h1>
-        {board.status === 'ready' && <p className="page-sub">{copy.verification.subtitle(board.data.summary.n)}</p>}
+        {board.status === 'ready' && <p className="lede verif-sub">{copy.verification.subtitle(board.data.summary.n)}</p>}
       </header>
       {board.status === 'error' ? (
         <LoadError what="scoreboard" error={board.error} compact />
@@ -87,67 +88,90 @@ function Board({ board }: { board: Scoreboard }) {
 
   const first = cases[0]?.awarded;
   const last = cases.at(-1)?.awarded;
+  const period = summary.period || '2026';
 
   return (
     <>
       <div className="figures">
         <div className="fig-big">
-          <p className="big-number" aria-label={`${pct(summary.top5)} %`}>
-            <span>{big}</span>
-            <span className="big-pct">{NNBSP}%</span>
+          <p className="big-number num" aria-label={`${pct(summary.top5)} %`}>
+            <span className="mark big-value">
+              {big}
+              {NNBSP}%
+            </span>
           </p>
           <p className="big-caption">{copy.verification.bigCaption}</p>
         </div>
         <dl className="fig-side">
           <div>
             <dt>{copy.verification.top1}</dt>
-            <dd className="mono">{pct(summary.top1)}{NNBSP}%</dd>
+            <dd className="num">
+              {pct(summary.top1)}
+              {NNBSP}%
+            </dd>
           </div>
           <div>
             <dt>{copy.verification.top10}</dt>
-            <dd className="mono">{pct(summary.top10)}{NNBSP}%</dd>
+            <dd className="num">
+              {pct(summary.top10)}
+              {NNBSP}%
+            </dd>
           </div>
-          <div className="fig-ref">
+          <div>
             <dt>{copy.verification.incumbent}</dt>
-            <dd className="mono">{pct(summary.incumbent_top5)}{NNBSP}%</dd>
+            <dd className="num">
+              {pct(summary.incumbent_top5)}
+              {NNBSP}%
+            </dd>
           </div>
         </dl>
       </div>
 
+      <div className="board-bar">
+        <div className="segs" role="group" aria-label="Filtrer les cas">
+          {(['all', 'found', 'missed'] as Filter[]).map((f) => (
+            <button key={f} type="button" className="seg" aria-pressed={filter === f} onClick={() => setFilter(f)}>
+              {copy.verification.filters[f]}
+              <span className="seg-n">{int(f === 'all' ? cases.length : f === 'found' ? counts.found : counts.missed + counts.absent)}</span>
+            </button>
+          ))}
+        </div>
+        <p className="board-help">{copy.verification.legend}</p>
+      </div>
+
       <div className="board">
-        <div className="board-main">
-          <div className="board-bar">
-            <div className="filters" role="group" aria-label="Filtrer les cas">
-              {(['all', 'found', 'missed'] as Filter[]).map((f) => (
-                <button key={f} type="button" className="seg" aria-pressed={filter === f} onClick={() => setFilter(f)}>
-                  {copy.verification.filters[f]}
-                  <span className="mono seg-n">
-                    {int(f === 'all' ? cases.length : f === 'found' ? counts.found : counts.missed + counts.absent)}
-                  </span>
-                </button>
-              ))}
-            </div>
-          </div>
-          <p className="board-legend">{copy.verification.legend}</p>
+        <Planche
+          className="tiling-planche"
+          cells={[
+            { label: copy.planche.drawing, value: copy.planche.drawingTiling, wide: true },
+            { label: copy.planche.cases, value: int(cases.length) },
+            { label: copy.planche.found, value: int(counts.found) },
+            { label: copy.planche.outside, value: int(counts.missed) },
+            { label: copy.planche.absent, value: int(counts.absent) },
+            { label: copy.planche.period, value: period },
+          ]}
+        >
           <ul className="keys">
             <li>
-              <span className="key key-found" /> Trouvé, dans les 5 favoris <span className="mono">{int(counts.found)}</span>
+              <span className="key key-found" />
+              <span className="cote">{copy.planche.keyFound}</span>
             </li>
             <li>
-              <span className="key key-missed" /> Gagnant hors des 5 favoris <span className="mono">{int(counts.missed)}</span>
+              <span className="key key-missed" />
+              <span className="cote">{copy.planche.keyOutside}</span>
             </li>
             <li>
-              <span className="key key-absent" /> {copy.verification.absent} <span className="mono">{int(counts.absent)}</span>
+              <span className="key key-absent" />
+              <span className="cote">{copy.verification.absent}</span>
             </li>
           </ul>
           <Tiling cases={shown} selected={selected} onOpen={open} animate={animate} />
           {first && last && (
-            <p className="board-range mono">
-              <span>Attribués du {day(first)}</span>
-              <span>au {day(last)}</span>
-            </p>
+            <div className="cote-h tiling-range">
+              <span className="cote">{copy.planche.awarded(day(first), day(last))}</span>
+            </div>
           )}
-        </div>
+        </Planche>
         <div className="board-side" ref={panelRef}>
           {selected ? (
             <CasePanel
@@ -156,9 +180,7 @@ function Board({ board }: { board: Scoreboard }) {
               onNext={() => step(1)}
               position={pos >= 0 ? `${int(pos + 1)} sur ${int(shown.length)}` : null}
             />
-          ) : (
-            <p className="empty">{copy.verification.legend}</p>
-          )}
+          ) : null}
         </div>
       </div>
     </>

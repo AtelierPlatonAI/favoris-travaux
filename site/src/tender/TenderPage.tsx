@@ -31,19 +31,20 @@ export function TenderPage({ id, meta }: { id: string; meta: Meta | null }) {
 
   return (
     <section className="wrap tender-page">
-      <p className="crumb">
+      <div className="crumb">
         {code ? (
-          <a href={href.dept(code)}>
-            <span aria-hidden="true">← </span>
-            {deptName} <span className="mono">{code}</span>
+          <a href={href.dept(code)} className="link-arrow link-back">
+            <span>
+              {deptName} <span className="num">{code}</span>
+            </span>
           </a>
         ) : (
-          <a href={href.home}>
-            <span aria-hidden="true">← </span>Carte
+          <a href={href.home} className="link-arrow link-back">
+            Carte
           </a>
         )}
-        <span className="mono crumb-id">Avis {id}</span>
-      </p>
+        <span className="cote">Avis {id}</span>
+      </div>
       {body}
     </section>
   );
@@ -51,13 +52,15 @@ export function TenderPage({ id, meta }: { id: string; meta: Meta | null }) {
 
 function Gone({ id }: { id: string }) {
   return (
-    <div className="empty-block">
-      <p className="empty">
-        L'appel d'offres <span className="mono">{id}</span> ne fait pas partie des appels d'offres ouverts aujourd'hui. Sa date limite est
-        peut-être passée.
+    <div className="note">
+      <p className="note-title">
+        L'appel d'offres <span className="num">{id}</span> ne fait pas partie des appels d'offres ouverts aujourd'hui.
       </p>
+      <p>Sa date limite est peut-être passée.</p>
       <p>
-        <a href={href.home}>Revenir à la carte</a>
+        <a href={href.home} className="link-arrow">
+          Revenir à la carte
+        </a>
       </p>
     </div>
   );

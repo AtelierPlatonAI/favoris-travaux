@@ -32,8 +32,10 @@ export function DeptSection({ code, meta }: { code: string; meta: Meta | null })
   if (!known && !listed && empty) {
     return (
       <section className="wrap dept-section">
-        <h2 className="section-title">Département {code}</h2>
-        <p className="empty">Ce code ne correspond à aucun département.</p>
+        <div className="section-head">
+          <h2 className="title section-title">Département {code}</h2>
+        </div>
+        <p className="note">Ce code ne correspond à aucun département.</p>
       </section>
     );
   }
@@ -41,22 +43,24 @@ export function DeptSection({ code, meta }: { code: string; meta: Meta | null })
   return (
     <section className="wrap dept-section" aria-labelledby="dept-titre">
       <div className="section-head">
-        <h2 id="dept-titre" className="section-title">
+        <h2 id="dept-titre" className="title section-title">
           {copy.dept.title(name, empty ? 0 : n)}
         </h2>
         {!empty && n > 1 && (
           <div className="sort" role="group" aria-label="Trier les appels d'offres">
-            <span className="tag">Tri</span>
-            {(['deadline', 'published'] as Sort[]).map((s) => (
-              <button key={s} type="button" className="seg" aria-pressed={sort === s} onClick={() => setSort(s)}>
-                {s === 'deadline' ? copy.dept.sortDeadline : copy.dept.sortPublished}
-              </button>
-            ))}
+            <span className="cote">{copy.sortLabel}</span>
+            <div className="segs">
+              {(['deadline', 'published'] as Sort[]).map((s) => (
+                <button key={s} type="button" className="seg" aria-pressed={sort === s} onClick={() => setSort(s)}>
+                  {s === 'deadline' ? copy.dept.sortDeadline : copy.dept.sortPublished}
+                </button>
+              ))}
+            </div>
           </div>
         )}
       </div>
       {empty ? (
-        <p className="empty">{copy.dept.empty}</p>
+        <p className="note">{copy.dept.empty}</p>
       ) : file.status === 'error' ? (
         <LoadError what="dept" error={file.error} compact />
       ) : file.status === 'loading' ? (

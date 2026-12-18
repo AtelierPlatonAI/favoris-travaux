@@ -1,6 +1,20 @@
 import { copy } from '../lib/copy';
 import { href, type Route } from '../lib/router';
 
+export const ATELIER_URL = 'https://atelier-platon.ai';
+
+// The mark: a small blueprint sheet, thin white frame, one yellow stroke.
+export function BrandMark({ className = 'brand-mark' }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" aria-hidden="true">
+      <rect width="24" height="24" rx="2" fill="#10428E" />
+      <rect x="3.5" y="3.5" width="17" height="17" fill="none" stroke="#FFFFFF" strokeOpacity="0.7" strokeWidth="1" />
+      <path d="M7 8.5h10M7 12h7" stroke="#FFFFFF" strokeWidth="1.2" />
+      <path d="M7 16h6" stroke="#F4C20D" strokeWidth="2.2" />
+    </svg>
+  );
+}
+
 export function Header({ route, sample }: { route: Route; sample: boolean }) {
   const current = route.name === 'home' || route.name === 'tender' ? 'map' : route.name;
   const link = (key: 'map' | 'verification' | 'method', to: string, label: string) => (
@@ -10,33 +24,34 @@ export function Header({ route, sample }: { route: Route; sample: boolean }) {
   );
   return (
     <>
-      <a className="skip" href="#contenu" onClick={(e) => {
-        e.preventDefault();
-        document.getElementById('contenu')?.focus();
-      }}>
+      <a
+        className="skip"
+        href="#contenu"
+        onClick={(e) => {
+          e.preventDefault();
+          document.getElementById('contenu')?.focus();
+        }}
+      >
         Aller au contenu
       </a>
       {sample && (
         <div className="sample-banner" role="note">
-          {copy.sample}
+          <span className="cote">{copy.sample}</span>
         </div>
       )}
       <header className="site-header">
         <div className="wrap site-header-row">
           <a href={href.home} className="brand" aria-label="Favoris travaux, accueil">
-            <svg className="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
-              <rect x="1" y="1" width="30" height="30" rx="2" fill="#FFFFFF" />
-              <rect x="1" y="1" width="30" height="10" rx="2" fill="#1D43A6" />
-              <rect x="1" y="7" width="30" height="4" fill="#1D43A6" />
-              <rect x="6" y="16" width="20" height="5" fill="#FFC800" />
-              <rect x="6" y="24" width="12" height="3" fill="#C3D2EC" />
-            </svg>
+            <BrandMark />
             <span>Favoris travaux</span>
           </a>
           <nav aria-label="Navigation principale" className="nav">
             {link('map', href.home, copy.nav.map)}
             {link('verification', href.verification, copy.nav.verification)}
             {link('method', href.method, copy.nav.method)}
+            <a href={ATELIER_URL} className="btn btn-small">
+              {copy.nav.atelier}
+            </a>
           </nav>
         </div>
       </header>

@@ -28,20 +28,26 @@ export function Search() {
 
   return (
     <div className="search" role="search">
-      <label htmlFor={id} className="tag">
-        Recherche
+      <label htmlFor={id} className="cote">
+        {copy.searchLabel}
       </label>
-      <input
-        id={id}
-        type="search"
-        className="search-input"
-        placeholder={copy.home.search}
-        aria-describedby={active ? `${id}-n` : undefined}
-        value={q}
-        onChange={(e) => setQ(e.target.value)}
-        autoComplete="off"
-        spellCheck={false}
-      />
+      <div className="search-field">
+        <svg className="search-icon" viewBox="0 0 20 20" aria-hidden="true">
+          <circle cx="8.5" cy="8.5" r="5.75" fill="none" stroke="currentColor" strokeWidth="1.5" />
+          <path d="M12.8 12.8 17 17" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+        </svg>
+        <input
+          id={id}
+          type="search"
+          className="search-input"
+          placeholder={copy.home.search}
+          aria-describedby={active ? `${id}-n` : undefined}
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          autoComplete="off"
+          spellCheck={false}
+        />
+      </div>
       {index.status === 'error' && active && <LoadError what="index" error={index.error} compact />}
       {active && index.status === 'ready' && (
         <div className="search-results">
@@ -57,9 +63,9 @@ export function Search() {
                   <a href={href.tender(t.id)}>
                     <span className="sr-title">{t.title || "Appel d'offres sans intitulé"}</span>
                     <span className="sr-meta">
-                      <span className="mono">{t.dept}</span> {t.buyer}
+                      <span className="num">{t.dept}</span> {t.buyer}
                     </span>
-                    <span className="sr-date mono">{dayShort(t.deadline)}</span>
+                    <span className="sr-date num">{dayShort(t.deadline)}</span>
                   </a>
                 </li>
               ))}

@@ -1,32 +1,40 @@
-/* Tokens from DESIGN.md */
+/* Tokens from DESIGN.md (v3): the identity of atelier-platon.ai, nothing added. */
 :root {
-  --papier: #faf8f2; /* page */
-  --panneau: #ffffff; /* panels */
-  --jaune: #ffc800; /* roadworks sign yellow: header, favorites, selection */
-  --bleu: #1d43a6; /* plan blue: titles, panel bands, rules */
-  --encre: #131d3b; /* text, also on yellow */
-  --ardoise: #56627e; /* secondary text */
-  --trait: #c3d2ec; /* hairlines */
-  --rubalise: #d8301f; /* only a deadline less than 3 days away */
+  color-scheme: light;
 
-  /* Map: open tenders per department, from none to the most */
-  --carte-0: #ffffff;
-  --carte-1: #c5d7f5;
-  --carte-2: #94b2ea;
-  --carte-3: #6288da;
-  --carte-4: #3a5fc2;
-  --carte-5: #162f7a;
+  --papier: #eeede9; /* page */
+  --feuille: #fbfbf9; /* tender cards, fields, boxes */
+  --encre: #15171a; /* text, buttons */
+  --encre-douce: #5b5e66; /* secondary text, labels */
+  --ligne: #d3d1ca; /* 1px rules and borders */
+  /* Blueprint blue: a material (the drawings), not an interface color. */
+  --bleu: #10428e;
+  --bleu-profond: #0b3070;
+  --bleu-pale: #d9e3f6;
+  --jaune: #f4c20d; /* a rare accent */
 
-  --f-display: 'Big Shoulders Display', 'Arial Narrow', sans-serif;
-  --f-sans: 'IBM Plex Sans', system-ui, sans-serif;
-  --f-mono: 'IBM Plex Mono', ui-monospace, monospace;
+  /* On a planche: white text, pale blue labels, white lines at 32 %. */
+  --trait-planche: rgb(255 255 255 / 0.32);
+  --trait-planche-doux: rgb(255 255 255 / 0.18);
 
-  --u: 8px;
-  --max: 1200px;
-  --gutter: 32px;
+  /* Map, on the planche: from blue to white, the more tenders the lighter.
+     Classes 1 and 2 carry white numbers, 3 to 5 deep blue numbers (both AA). */
+  --carte-0: var(--bleu); /* no tender: no fill, only the outline */
+  --carte-1: #2c5aa6;
+  --carte-2: #4a75ba;
+  --carte-3: #7fa1d8;
+  --carte-4: #c5d6f1;
+  --carte-5: #ffffff;
+  /* Verification tiling: winner outside the 5 favorites (3:1 against the sheet and against white). */
+  --pave-hors: #6f95d3;
+
+  --f-form: 'Bricolage Grotesque Variable', 'Helvetica Neue', Arial, sans-serif;
+  --f-voice: 'Newsreader Variable', Georgia, serif;
+
+  --gutter: clamp(1.25rem, 5vw, 4rem);
+  --max: 77.5rem;
   --radius: 3px;
-  --lift: 3px 3px 0 var(--trait);
-  --border: 2px solid var(--bleu);
+  --ease: 0.18s ease;
 }
 
 *,
@@ -44,9 +52,10 @@ body {
   margin: 0;
   background: var(--papier);
   color: var(--encre);
-  font-family: var(--f-sans);
-  font-size: 16px;
-  line-height: 1.5;
+  font-family: var(--f-form);
+  font-size: 1.0625rem;
+  line-height: 1.6;
+  font-optical-sizing: auto;
   font-kerning: normal;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
@@ -75,6 +84,12 @@ figure {
   margin: 0;
 }
 
+h1,
+h2,
+h3 {
+  font-weight: 650;
+}
+
 ol,
 ul {
   padding: 0;
@@ -84,33 +99,37 @@ ul {
 a {
   color: inherit;
   text-decoration-thickness: 1px;
-  text-underline-offset: 3px;
+  text-underline-offset: 0.2em;
 }
 
-button {
+button,
+input {
   font: inherit;
   color: inherit;
+}
+
+::selection {
+  background: var(--jaune);
+  color: var(--encre);
 }
 
 :focus-visible {
   outline: 2px solid var(--bleu);
   outline-offset: 3px;
+  border-radius: 2px;
+}
+
+.planche :focus-visible {
+  outline-color: var(--jaune);
 }
 
 .wrap {
-  width: 100%;
-  max-width: calc(var(--max) + 2 * var(--gutter));
-  margin: 0 auto;
-  padding: 0 var(--gutter);
+  width: min(100% - 2 * var(--gutter), var(--max));
+  margin-inline: auto;
 }
 
-.mono {
-  font-family: var(--f-mono);
+.num {
   font-variant-numeric: tabular-nums;
-}
-
-.strong {
-  font-weight: 500;
 }
 
 .sr-only {
@@ -122,303 +141,539 @@ button {
   white-space: nowrap;
 }
 
-/* Panel label: small capitals in Plex Sans 600 with wide tracking. */
-.tag {
-  display: block;
-  font-family: var(--f-sans);
-  font-weight: 600;
-  font-size: 11px;
-  line-height: 16px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--ardoise);
+/* ---------- Type scale (from atelier-platon.ai) ---------- */
+
+.display {
+  font-size: clamp(2.6rem, 5.5vw, 5rem);
+  line-height: 1;
+  letter-spacing: -0.024em;
+  font-weight: 700;
+  text-wrap: balance;
 }
+
+.title {
+  font-size: clamp(2rem, 3.6vw, 3.1rem);
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  font-weight: 650;
+  text-wrap: balance;
+}
+
+.lede {
+  font-size: clamp(1.25rem, 1.7vw, 1.5rem);
+  line-height: 1.4;
+  letter-spacing: -0.01em;
+  text-wrap: pretty;
+}
+
+/* Cote: drafting lettering (condensed capitals) for every label. */
+.cote {
+  display: block;
+  font-size: 0.8125rem;
+  line-height: 1.3;
+  font-weight: 600;
+  font-stretch: 75%;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  font-variant-numeric: tabular-nums;
+  color: var(--encre-douce);
+}
+
+/* Voice: what someone else wrote. The only serif, always italic. */
+.voice {
+  font-family: var(--f-voice);
+  font-style: italic;
+  font-weight: 400;
+  letter-spacing: -0.005em;
+}
+
+/* The word or figure that matters: a yellow underline, never a background. */
+.mark {
+  text-decoration: underline;
+  text-decoration-color: var(--jaune);
+  text-decoration-thickness: 0.13em;
+  text-underline-offset: 0.14em;
+  text-decoration-skip-ink: none;
+}
+
+/* ---------- Buttons and links ---------- */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  min-height: 3.25rem;
+  padding: 0.5rem 1.5rem;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--encre);
+  color: #fff;
+  font-weight: 600;
+  font-size: 1.0625rem;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color var(--ease),
+    transform var(--ease);
+}
+.btn:hover {
+  background: var(--bleu);
+}
+.btn:active {
+  transform: translateY(1px);
+}
+.btn-small {
+  min-height: 2.75rem;
+  padding-inline: 1.1rem;
+  font-size: 1rem;
+}
+
+/* Text link followed by an arrow that moves on hover. */
+.link-arrow {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.45rem;
+  font-weight: 500;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.3em;
+  text-decoration-color: color-mix(in srgb, currentColor 35%, transparent);
+  transition: text-decoration-color var(--ease);
+}
+.link-arrow::after {
+  content: '→';
+  transition: transform var(--ease);
+}
+.link-arrow:hover {
+  text-decoration-color: currentColor;
+}
+.link-arrow:hover::after {
+  transform: translateX(0.25rem);
+}
+.link-back::after {
+  content: none;
+}
+.link-back::before {
+  content: '←';
+  transition: transform var(--ease);
+}
+.link-back:hover::before {
+  transform: translateX(-0.25rem);
+}
+
+.prose-link {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+  text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
+  transition:
+    color var(--ease),
+    text-decoration-color var(--ease);
+}
+.prose-link:hover {
+  color: var(--bleu);
+  text-decoration-color: currentColor;
+}
+
+/* Text button: an underlined action with a 44px target. */
+.text-button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-weight: 500;
+  font-size: 0.9375rem;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.3em;
+  text-decoration-color: color-mix(in srgb, currentColor 35%, transparent);
+  cursor: pointer;
+  transition: text-decoration-color var(--ease);
+}
+.text-button:hover {
+  text-decoration-color: currentColor;
+}
+
+/* Segmented control: active is ink, the others sit on the sheet. */
+.segs {
+  display: inline-flex;
+  border: 1px solid var(--ligne);
+  border-radius: var(--radius);
+  background: var(--feuille);
+  padding: 3px;
+  gap: 3px;
+}
+.seg {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.5rem;
+  padding: 0 0.95rem;
+  border: 0;
+  border-radius: 2px;
+  background: transparent;
+  font-weight: 500;
+  font-size: 0.9375rem;
+  cursor: pointer;
+  transition:
+    background-color var(--ease),
+    color var(--ease);
+}
+.seg:hover:not([aria-pressed='true']) {
+  background: var(--papier);
+}
+.seg[aria-pressed='true'] {
+  background: var(--encre);
+  color: #fff;
+}
+.seg-n {
+  font-variant-numeric: tabular-nums;
+  color: var(--encre-douce);
+  font-weight: 400;
+}
+.seg[aria-pressed='true'] .seg-n {
+  color: rgb(255 255 255 / 0.72);
+}
+
+/* A probability bar: blue on a pale blue track. It never runs behind text. */
+.bar {
+  position: relative;
+  display: block;
+  height: 6px;
+  background: var(--bleu-pale);
+  overflow: hidden;
+}
+.bar > span {
+  position: absolute;
+  inset: 0 auto 0 0;
+  min-width: 2px;
+  background: var(--bleu);
+}
+.bar-l {
+  height: 10px;
+}
+
+/* ---------- Skip link, sample banner, header, footer ---------- */
 
 .skip {
   position: absolute;
   left: 8px;
   top: -60px;
-  z-index: 20;
+  z-index: 30;
   background: var(--encre);
   color: #fff;
   padding: 8px 16px;
   font-weight: 600;
+  border-radius: var(--radius);
 }
 .skip:focus {
   top: 8px;
 }
 
-/* Sample data warning */
 .sample-banner {
   position: sticky;
   top: 0;
-  z-index: 10;
-  background: var(--rubalise);
-  color: #fff;
-  text-align: center;
-  font-weight: 600;
-  font-size: 12px;
-  line-height: 16px;
-  letter-spacing: 0.16em;
-  padding: 6px 16px;
-}
-
-/* Header: black on yellow, like a temporary roadworks sign. */
-.site-header {
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 1.75rem;
   background: var(--jaune);
   color: var(--encre);
 }
-.site-header :focus-visible {
-  outline-color: var(--encre);
+.sample-banner .cote {
+  color: var(--encre);
 }
+
 .site-header-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 24px;
-  min-height: 64px;
+  gap: 1.5rem;
+  padding-block: 1.25rem;
+}
+@media (min-width: 64rem) {
+  .site-header-row {
+    padding-block: 1.75rem;
+  }
 }
 .brand {
-  white-space: nowrap;
   display: inline-flex;
   align-items: center;
-  gap: 12px;
+  gap: 0.6rem;
+  min-height: 2.75rem;
+  font-weight: 650;
+  font-size: 1.1875rem;
+  letter-spacing: -0.015em;
   text-decoration: none;
-  font-family: var(--f-display);
-  font-weight: 800;
-  font-size: 26px;
-  line-height: 1;
-  letter-spacing: 0.01em;
-  text-transform: uppercase;
+  white-space: nowrap;
 }
 .brand-mark {
-  width: 28px;
-  height: 28px;
+  width: 1.5rem;
+  height: 1.5rem;
   flex: none;
 }
 .nav {
   display: flex;
-  gap: 4px;
+  align-items: center;
+  gap: 2.25rem;
 }
 .nav-link {
+  position: relative;
   display: inline-flex;
   align-items: center;
-  min-height: 44px;
-  padding: 0 12px;
-  font-weight: 600;
-  font-size: 13px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  min-height: 2.75rem;
+  font-size: 1rem;
   text-decoration: none;
-  color: var(--encre);
-  position: relative;
+  transition: color var(--ease);
+}
+.nav-link:hover {
+  color: var(--bleu);
 }
 .nav-link::after {
   content: '';
   position: absolute;
-  left: 12px;
-  right: 12px;
-  bottom: 6px;
-  height: 3px;
+  left: 0;
+  right: 0;
+  bottom: 0.45rem;
+  height: 2px;
   background: transparent;
 }
-.nav-link:hover::after {
-  background: rgba(19, 29, 59, 0.35);
-}
 .nav-link[aria-current='page']::after {
-  background: var(--encre);
+  background: var(--jaune);
+}
+.nav .btn {
+  margin-left: 0.25rem;
 }
 
-/* Footer */
 .site-footer {
-  margin-top: 96px;
-  border-top: var(--border);
-  background: var(--papier);
+  margin-top: clamp(4.5rem, 9vw, 8rem);
+  border-top: 1px solid var(--ligne);
 }
 .site-footer-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 1.5rem 3rem;
+  padding-block: 2.5rem 3.5rem;
+  font-size: 0.9375rem;
+  color: var(--encre-douce);
+}
+.footer-brand {
   display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 24px;
-  padding-top: 24px;
-  padding-bottom: 40px;
-  font-size: 14px;
-  color: var(--ardoise);
+  align-items: center;
+  gap: 0.6rem;
+  color: var(--encre);
+  font-weight: 600;
 }
-.site-footer-row p:first-child {
-  max-width: 70ch;
+.footer-brand .brand-mark {
+  width: 1.25rem;
+  height: 1.25rem;
 }
-.footer-date {
-  white-space: nowrap;
-  font-size: 13px;
+.footer-text {
+  margin-top: 0.75rem;
+  max-width: 38rem;
 }
-
-/* Generic panel: white surface, 2px blue border, blue band on top, hard 3px offset in the hairline color. */
-.panel {
-  background: var(--panneau);
-  border: var(--border);
-  border-radius: var(--radius);
-  box-shadow: var(--lift);
-}
-.panel-head {
-  background: var(--bleu);
-  color: #fff;
+.footer-side {
   display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 24px;
-  padding: 12px 20px 14px;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 1rem;
+  text-align: right;
 }
-.panel-head .tag {
-  color: var(--trait);
-}
-.panel-head.small {
-  padding: 8px 16px;
-  align-items: center;
+.footer-side .btn {
+  display: none;
 }
 
-.page-title {
-  font-family: var(--f-display);
-  font-weight: 900;
-  font-size: clamp(44px, 6vw, 72px);
-  line-height: 0.92;
-  letter-spacing: -0.005em;
-  text-transform: uppercase;
-  color: var(--bleu);
-}
-.page-sub {
-  margin-top: 16px;
-  font-size: 18px;
-  max-width: 60ch;
-}
+/* ---------- Status: loading, errors, empty states ---------- */
 
-.arrow-link {
-  font-weight: 600;
-  text-decoration: underline;
-}
-.arrow-link:hover {
-  text-decoration-thickness: 2px;
-}
-
-/* Text button: underlined action, 44px tall target. */
-.text-button {
-  background: none;
-  border: 0;
-  padding: 0;
-  min-height: 44px;
-  font-weight: 600;
-  font-size: 14px;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  cursor: pointer;
-}
-.text-button:hover {
-  text-decoration-thickness: 2px;
-}
-
-/* Segmented control */
-.seg {
-  min-height: 40px;
-  padding: 0 14px;
-  border: var(--border);
-  background: var(--panneau);
-  font-weight: 600;
-  font-size: 14px;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-.seg + .seg {
-  margin-left: -2px;
-}
-.seg:first-of-type {
-  border-radius: var(--radius) 0 0 var(--radius);
-}
-.seg:last-of-type {
-  border-radius: 0 var(--radius) var(--radius) 0;
-}
-.seg[aria-pressed='true'] {
-  background: var(--bleu);
-  color: #fff;
-}
-.seg:hover:not([aria-pressed='true']) {
-  background: var(--papier);
-}
-.seg:focus-visible {
-  position: relative;
-  z-index: 1;
-}
-
-.empty {
-  color: var(--ardoise);
-  max-width: 60ch;
-}
 .loading {
-  color: var(--ardoise);
-  padding: 24px 0;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding-block: 1.5rem;
+  color: var(--encre-douce);
 }
-.load-error {
-  margin: 32px auto;
-  padding-top: 16px;
-  padding-bottom: 16px;
-  border-left: 4px solid var(--bleu);
+.loading::before {
+  content: '';
+  width: 2.5rem;
+  height: 2px;
+  background: linear-gradient(90deg, var(--bleu) 0 40%, var(--bleu-pale) 40% 100%);
+  background-size: 250% 100%;
+  animation: loading 1.1s linear infinite;
 }
-.load-error.compact {
-  margin: 16px 0;
-  padding: 4px 0 4px 16px;
-}
-.load-error-title {
-  font-weight: 600;
-}
-.notice-page {
-  padding-top: 64px;
-}
-.notice-page p {
-  margin-top: 16px;
+@keyframes loading {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -150% 0;
+  }
 }
 
-@media (max-width: 720px) {
-  :root {
-    --gutter: 16px;
+.note {
+  max-width: 44rem;
+  padding: 1.25rem 1.5rem;
+  border: 1px solid var(--ligne);
+  border-radius: var(--radius);
+  background: var(--feuille);
+  color: var(--encre-douce);
+}
+.note-title {
+  color: var(--encre);
+  font-weight: 600;
+}
+.note p + p {
+  margin-top: 0.35rem;
+}
+.note .link-arrow {
+  margin-top: 0.75rem;
+  color: var(--encre);
+}
+.load-error.page {
+  margin-top: 3rem;
+}
+
+.notice-page {
+  padding-top: clamp(2rem, 6vw, 4.5rem);
+}
+.notice-page .note {
+  margin-top: 2rem;
+}
+
+/* ---------- The planche: a drafting sheet, frame, drawing, title block ---------- */
+
+.planche {
+  padding: 0.625rem;
+  background: var(--bleu);
+  color: #fff;
+}
+.planche-frame {
+  border: 1px solid var(--trait-planche);
+}
+.planche .cote {
+  color: var(--bleu-pale);
+}
+
+/* Dimension lines: a rule with its label in the middle and a tick at each end. */
+.cote-h,
+.cote-v {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  white-space: nowrap;
+  color: rgb(255 255 255 / 0.82);
+}
+.cote-h {
+  border-inline: 1px solid currentColor;
+  padding-block: 0.3rem;
+}
+.cote-v {
+  flex-direction: column;
+  border-block: 1px solid currentColor;
+  padding-inline: 0.3rem;
+}
+.cote-h::before,
+.cote-h::after,
+.cote-v::before,
+.cote-v::after {
+  content: '';
+  flex: 1;
+  background: currentColor;
+  opacity: 0.6;
+}
+.cote-h::before,
+.cote-h::after {
+  height: 1px;
+}
+.cote-v::before,
+.cote-v::after {
+  width: 1px;
+}
+.cote-v > span {
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+}
+.planche .cote-h .cote,
+.planche .cote-v .cote {
+  color: inherit;
+}
+
+/* Title block. Cells are separated by the 1px gap. */
+.cartouche {
+  display: flex;
+  gap: 1px;
+  background: var(--trait-planche);
+  border-top: 1px solid var(--trait-planche);
+}
+.cartouche > div {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 0.7rem 0.9rem 0.8rem;
+  background: var(--bleu);
+}
+.cartouche > .wide {
+  flex-grow: 2;
+}
+.cartouche dd {
+  margin-top: 0.15rem;
+  font-size: 1rem;
+  font-weight: 500;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- Small screens ---------- */
+
+@media (max-width: 47.99rem) {
+  .nav {
+    gap: 1.25rem;
+  }
+  .nav .btn {
+    display: none;
+  }
+  .footer-side .btn {
+    display: inline-flex;
+  }
+}
+
+@media (max-width: 39.99rem) {
+  body {
+    font-size: 1rem;
   }
   .site-header-row {
     flex-wrap: wrap;
-    min-height: 0;
-    gap: 0;
-    padding-top: 10px;
+    gap: 0 1rem;
+    padding-block: 0.75rem 0.25rem;
   }
   .nav {
     width: 100%;
-    justify-content: space-between;
-    margin-top: 6px;
-    border-top: 1px solid #4b5156;
-  }
-  .brand {
-    font-size: 21px;
-    gap: 8px;
-  }
-  .brand-mark {
-    width: 24px;
-    height: 24px;
-  }
-  .nav-link {
-    padding: 0 4px;
-    font-size: 12px;
-  }
-  .nav-link::after {
-    left: 4px;
-    right: 4px;
-  }
-  .site-footer {
-    margin-top: 64px;
+    gap: 1.5rem;
+    border-top: 1px solid var(--ligne);
   }
   .site-footer-row {
-    flex-direction: column;
-    gap: 8px;
+    grid-template-columns: 1fr;
+  }
+  .footer-side {
+    align-items: flex-start;
+    text-align: left;
+  }
+  .cartouche {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .cartouche > .wide,
+  .cartouche > .odd-last {
+    grid-column: 1 / -1;
   }
 }
-
 
 @media (prefers-reduced-motion: reduce) {
   *,

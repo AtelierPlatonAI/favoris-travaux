@@ -48,7 +48,7 @@ accolades viennent des fichiers JSON. Jamais de tiret cadratin ni demi-cadratin.
 - Sous-titre : {n} appels d'offres de 2026 dont on connaît maintenant le gagnant. Le modèle ne les avait jamais vus.
 - Grand chiffre : {top5} % / légende : le gagnant était parmi nos 5 favoris
 - Chiffres secondaires : Premier favori gagnant : {top1} % / Gagnant dans les 10 premiers : {top10} % / En regardant seulement qui a déjà travaillé pour l'acheteur : {incumbent_top5} %
-- Légende des carrés : Chaque carré est un appel d'offres. En couleur : le gagnant était dans les 5 favoris. Cliquez pour voir le détail.
+- Légende des carrés : Chaque carré est un appel d'offres. En blanc : le gagnant était dans les 5 favoris. Cliquez pour voir le détail.
 - Détail d'un cas : Nos 5 favoris / Le gagnant / Trouvé, en position {rank} / Gagnant hors des 5 favoris (position {rank}) / Gagnant absent de notre liste
 - Filtres : Tous / Trouvés / Manqués
 

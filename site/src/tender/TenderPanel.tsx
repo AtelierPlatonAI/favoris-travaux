@@ -3,7 +3,7 @@ import { copy, reasonLines } from '../lib/copy';
 import { day, isPast, isUrgent, lotNumber, NBSP, NNBSP, pct, time } from '../lib/format';
 import { href } from '../lib/router';
 import type { Lot, Tender } from '../lib/types';
-import { Highlight } from './Highlight';
+import { Bar } from './Bar';
 
 const LOTS_SHOWN = 3;
 
@@ -17,26 +17,26 @@ export function TenderPanel({ tender: t, full = false }: { tender: Tender; full?
   const titleId = `t-${t.id}`;
 
   return (
-    <article className={`panel tender${full ? ' full' : ''}`} aria-labelledby={titleId}>
-      <header className="panel-head">
-        <div className="ph-buyer">
-          <span className="tag">{copy.tender.buyer}</span>
-          <span className="ph-buyer-name">{t.buyer || 'Acheteur non précisé'}</span>
+    <article className={`fiche tender${full ? ' full' : ''}`} aria-labelledby={titleId}>
+      <header className="fiche-head">
+        <div className="fh-buyer">
+          <span className="cote">{copy.tender.buyer}</span>
+          <span className="fh-name">{t.buyer || 'Acheteur non précisé'}</span>
         </div>
-        <div className="ph-deadline">
-          <span className="tag">{closed ? copy.tender.closed : copy.tender.deadline}</span>
+        <div className="fh-date-cell">
+          <span className="cote">{closed ? copy.tender.closed : copy.tender.deadline}</span>
           {t.deadline ? (
-            <span className={urgent ? 'ph-date urgent' : closed ? 'ph-date closed' : 'ph-date'}>
+            <span className={urgent ? 'fh-date is-urgent' : closed ? 'fh-date is-closed' : 'fh-date'}>
               <time dateTime={t.deadline}>{day(t.deadline)}</time>
-              {hour && <span className="ph-hour">{hour}</span>}
+              {hour && <span className="fh-hour">, {hour}</span>}
             </span>
           ) : (
-            <span className="ph-date">non précisée</span>
+            <span className="fh-date">non précisée</span>
           )}
         </div>
       </header>
 
-      <div className="panel-body">
+      <div className="fiche-body">
         <h3 className="t-title" id={titleId}>
           {full ? t.title || "Appel d'offres sans intitulé" : <a href={href.tender(t.id)}>{t.title || "Appel d'offres sans intitulé"}</a>}
         </h3>
@@ -48,30 +48,30 @@ export function TenderPanel({ tender: t, full = false }: { tender: Tender; full?
               {copy.tender.published} <time dateTime={t.published}>{day(t.published)}</time>
             </span>
           )}
-          {t.url && (
-            <span>
-              <a href={t.url} target="_blank" rel="noopener noreferrer" className="arrow-link">
-                {copy.tender.boamp}
-                <span aria-hidden="true"> →</span>
-              </a>
-            </span>
-          )}
         </p>
+        {t.url && (
+          <p className="t-link">
+            <a href={t.url} target="_blank" rel="noopener noreferrer" className="link-arrow">
+              {copy.tender.boamp}
+            </a>
+          </p>
+        )}
         {!t.buyer_known && <p className="t-unknown">{copy.tender.unknownBuyer}</p>}
       </div>
 
       <table className="lots">
         <colgroup>
-          <col className="c-n" />
-          <col className="c-title" />
+          <col className="c-lot" />
           <col className="c-favs" />
         </colgroup>
         <thead>
           <tr>
-            <th scope="col" colSpan={2}>
+            <th scope="col" className="cote">
               {copy.tender.lot}
             </th>
-            <th scope="col">{copy.tender.favorites}</th>
+            <th scope="col" className="cote">
+              {copy.tender.favorites}
+            </th>
           </tr>
         </thead>
         <tbody>
@@ -82,7 +82,10 @@ export function TenderPanel({ tender: t, full = false }: { tender: Tender; full?
       </table>
       {many && (
         <button type="button" className="more-lots" aria-expanded={allLots} onClick={() => setAllLots(!allLots)}>
-          {allLots ? copy.tender.fold : copy.tender.moreLots(t.lots.length - LOTS_SHOWN)}
+          <span>{allLots ? copy.tender.fold : copy.tender.moreLots(t.lots.length - LOTS_SHOWN)}</span>
+          <span aria-hidden="true" className="more-lots-sign">
+            {allLots ? '↑' : '↓'}
+          </span>
         </button>
       )}
     </article>
@@ -98,37 +101,41 @@ function LotRow({ lot, single, open: startOpen }: { lot: Lot; single: boolean; o
 
   return (
     <tr className={showAll && favs.length ? 'lot is-open' : 'lot'}>
-      <th scope="row" className="lot-n">
-        {label}
+      <th scope="row" className="lot-head">
+        <span className="cote lot-n">{label}</span>
+        {lot.title && <span className="lot-title">{lot.title}</span>}
       </th>
-      <td className="lot-title">{lot.title}</td>
       <td className="lot-favs">
         {favs.length === 0 ? (
           <p className="no-fav">{copy.tender.noFavorite}</p>
         ) : (
           <>
-            <span className="tag only-mobile">{copy.tender.favorites}</span>
+            <span className="cote only-mobile">{copy.tender.favorites}</span>
             <ol className="favs">
               {shown.map((f, i) => {
                 const reasons = reasonLines(f.reasons);
                 const ev = f.evidence[0];
                 return (
-                  <li key={f.siren || i} className={i === 0 ? 'fav first' : 'fav'}>
-                    <div className="fav-line">
-                      <Highlight p={f.p} className="fav-name">
-                        {f.name}
-                      </Highlight>
-                      <span className="fav-p mono">
-                        {pct(f.p)}
-                        {NNBSP}%
-                      </span>
-                    </div>
-                    {showAll && reasons.length > 0 && <p className="fav-why">{reasons.join(' · ')}</p>}
-                    {showAll && ev && (
-                      <p className="fav-ev">
-                        {copy.tender.evidence(ev.title, ev.year)}
-                        {ev.same_buyer && <span className="same-buyer">{copy.tender.sameBuyer}</span>}
-                      </p>
+                  <li key={f.siren || i} className="fav">
+                    <span className="cote fav-rank">{i + 1}</span>
+                    <span className="fav-name">{f.name}</span>
+                    <span className="fav-p num">
+                      {pct(f.p)}
+                      {NNBSP}%
+                    </span>
+                    <span className="fav-bar">
+                      <Bar p={f.p} />
+                    </span>
+                    {showAll && (reasons.length > 0 || ev) && (
+                      <div className="fav-more">
+                        {reasons.length > 0 && <p className="fav-why">{reasons.join(' · ')}</p>}
+                        {ev && (
+                          <p className="fav-ev">
+                            <span className="voice">{copy.tender.evidence(ev.title, ev.year)}</span>
+                            {ev.same_buyer && <span className="same-buyer">{copy.tender.sameBuyer}</span>}
+                          </p>
+                        )}
+                      </div>
                     )}
                   </li>
                 );
@@ -143,7 +150,11 @@ function LotRow({ lot, single, open: startOpen }: { lot: Lot; single: boolean; o
               {lot.confidence != null && lot.confidence > 0 && (
                 <p className="confidence">
                   {copy.tender.confidence}
-                  {NBSP}: <span className="mono">{pct(lot.confidence)}{NNBSP}%</span>
+                  {NBSP}:{' '}
+                  <span className="num">
+                    {pct(lot.confidence)}
+                    {NNBSP}%
+                  </span>
                 </p>
               )}
             </div>

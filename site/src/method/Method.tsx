@@ -1,8 +1,10 @@
 import type { ReactNode } from 'react';
 import { int, NBSP, NNBSP, pct } from '../lib/format';
 import type { Meta } from '../lib/types';
+import { copy } from '../lib/copy';
+import { ATELIER_URL } from '../components/Header';
 
-const N = ({ children }: { children: ReactNode }) => <span className="mono num">{children}</span>;
+const N = ({ children }: { children: ReactNode }) => <span className="num">{children}</span>;
 
 // Text of COPY.md, section "Méthode". Numbers come from meta.json.
 export function Method({ meta }: { meta: Meta | null }) {
@@ -11,7 +13,7 @@ export function Method({ meta }: { meta: Meta | null }) {
   const p = (x: number | undefined) => (x == null ? '…' : `${pct(x)}${NNBSP}%`);
   return (
     <article className="wrap method">
-      <h1 className="page-title">Méthode</h1>
+      <h1 className="display">Méthode</h1>
 
       <section>
         <h2>D'où viennent les données</h2>
@@ -37,12 +39,12 @@ export function Method({ meta }: { meta: Meta | null }) {
         <p>
           Sur <N>{v(m?.test_queries)}</N> appels d'offres de <N>2026</N>, le gagnant est dans les 5 favoris dans <N>{p(m?.top5)}</N> des
           cas. Le premier favori gagne dans <N>{p(m?.top1)}</N> des cas. Pour chacun, le modèle n'a eu que les données publiques au
-          moment où l'avis est paru. Un favori n'est pas un gagnant{NBSP}: dans près de deux cas sur
-          trois, c'est une autre entreprise qui l'emporte.
+          moment où l'avis est paru. Un favori n'est pas un gagnant{NBSP}: dans près de deux cas sur trois, c'est une autre entreprise qui
+          l'emporte.
         </p>
         <p>
-          <a href="#/verification" className="arrow-link">
-            Voir la vérification<span aria-hidden="true"> →</span>
+          <a href="#/verification" className="link-arrow">
+            Voir la vérification
           </a>
         </p>
       </section>
@@ -66,8 +68,9 @@ export function Method({ meta }: { meta: Meta | null }) {
           placé.
         </p>
         <p>
-          <a href="https://atelier-platon.ai" className="arrow-link" rel="noopener">
-            atelier-platon.ai<span aria-hidden="true"> →</span>
+          <a href={ATELIER_URL} className="btn" rel="noopener">
+            {copy.nav.atelier}
+            <span aria-hidden="true">→</span>
           </a>
         </p>
       </section>

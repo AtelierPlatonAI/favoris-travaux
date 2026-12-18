@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import france from '../map/france.json';
 import { href } from '../lib/router';
 import { int, plural } from '../lib/format';
+import { copy } from '../lib/copy';
 
 interface Shape {
   code: string;
@@ -27,6 +28,8 @@ export const MAP_NAMES: Record<string, string> = Object.fromEntries(
 export const RAMP = ['var(--carte-1)', 'var(--carte-2)', 'var(--carte-3)', 'var(--carte-4)', 'var(--carte-5)'];
 export const EMPTY = 'var(--carte-0)';
 const LABEL_ROOM = 10.5;
+// Classes from this index up are light: their numbers are deep blue, the others white.
+export const LIGHT_FROM = 2;
 
 // Five classes from the quantiles of the non zero counts, rounded to readable bounds.
 export function makeClasses(values: number[]): number[] {
@@ -78,13 +81,14 @@ export function FranceMap({ counts, bounds, selected }: Props) {
   const svg = useRef<SVGSVGElement>(null);
   const [, , vw, vh] = MAP.viewBox;
 
+  const klass = (code: string) => classOf(counts[code] ?? 0, bounds);
   const fill = (code: string) => {
-    const k = classOf(counts[code] ?? 0, bounds);
+    const k = klass(code);
     return k < 0 ? EMPTY : RAMP[k];
   };
   const labelClass = (code: string) => {
-    const k = classOf(counts[code] ?? 0, bounds);
-    return k >= 3 ? 'lbl lbl-light' : 'lbl';
+    const k = klass(code);
+    return k < 0 ? 'lbl lbl-zero' : k < LIGHT_FROM ? 'lbl lbl-white' : 'lbl lbl-deep';
   };
 
   // Tooltip at the pointer, or at the label point for keyboard focus.
@@ -133,7 +137,12 @@ export function FranceMap({ counts, bounds, selected }: Props) {
     shapes
       .filter((s) => always || s.label.room >= LABEL_ROOM)
       .map((s) => (
-        <text key={`l${s.code}`} x={s.label.x} y={s.label.y} className={s.code === selected || s.code === hot ? 'lbl' : labelClass(s.code)}>
+        <text
+          key={`l${s.code}`}
+          x={s.label.x}
+          y={s.label.y}
+          className={s.code === selected || s.code === hot ? 'lbl lbl-on' : labelClass(s.code)}
+        >
           {s.code}
         </text>
       ));
@@ -145,30 +154,44 @@ export function FranceMap({ counts, bounds, selected }: Props) {
 
   return (
     <div className="map" ref={wrap}>
-      <svg ref={svg} viewBox={view} className="map-svg" role="group" aria-label="Carte des départements. Chaque département est un lien vers sa liste d'appels d'offres.">
+      <svg
+        ref={svg}
+        viewBox={view}
+        className="map-svg"
+        role="group"
+        aria-label="Carte des départements. Chaque département est un lien vers sa liste d'appels d'offres."
+      >
         <g className="metro">
           {MAP.shapes.map((s) => region(s, s.code))}
           {overlay(MAP.shapes)}
         </g>
         <rect x={frame.x - 2} y={frame.y - 2} width={frame.w + 4} height={frame.h + 4} className="inset-frame" />
         <line x1={ib.x + ib.w} y1={ib.y + ib.h} x2={frame.x - 2} y2={frame.y - 2} className="inset-leader" />
-        <g className="labels" aria-hidden="true">{labels(MAP.shapes)}</g>
+        <g className="labels" aria-hidden="true">
+          {labels(MAP.shapes)}
+        </g>
 
         <g className="inset">
           <rect x={ib.x} y={ib.y} width={ib.w} height={ib.h} className="inset-box" />
-          <text x={ib.x + 10} y={ib.y + 20} className="inset-title" aria-hidden="true">
-            PARIS ET PETITE COURONNE
+          <text x={ib.x + 10} y={ib.y + 20} className="inset-title idf-long" aria-hidden="true">
+            {copy.planche.idf.toUpperCase()}
+          </text>
+          <text x={ib.x + 10} y={ib.y + 28} className="inset-title idf-short" aria-hidden="true">
+            {copy.planche.idfShort.toUpperCase()}
           </text>
           {MAP.idf.shapes.map((s) => region(s, `i${s.code}`))}
           {overlay(MAP.idf.shapes)}
-          <g className="labels" aria-hidden="true">{labels(MAP.idf.shapes, true)}</g>
+          <g className="labels labels-inset" aria-hidden="true">
+            {labels(MAP.idf.shapes, true)}
+          </g>
         </g>
 
         {MAP.dom.map((s) => (
           <g key={`d${s.code}`} className="inset">
             <rect x={s.box.x} y={s.box.y} width={s.box.w} height={s.box.h} className="inset-box" />
-            <text x={s.box.x + 10} y={s.box.y + 20} className="inset-title" aria-hidden="true">
-              <tspan className="inset-code">{s.code}</tspan> {s.name.toUpperCase()}
+            <text x={s.box.x + 10} y={s.box.y + 22} className="inset-title inset-title-dom" aria-hidden="true">
+              <tspan className="inset-code">{s.code}</tspan>
+              <tspan className="dom-name"> {s.name.toUpperCase()}</tspan>
             </text>
             {region(s, s.code)}
             {overlay([s])}
@@ -178,7 +201,7 @@ export function FranceMap({ counts, bounds, selected }: Props) {
       {tip && (
         <div className="map-tip" style={{ left: tip.x, top: tip.y }} role="presentation">
           <strong>
-            {MAP_NAMES[tip.code]} <span className="mono">{tip.code}</span>
+            {MAP_NAMES[tip.code]} <span className="num">{tip.code}</span>
           </strong>
           <span>
             {tipN ? `${int(tipN)} ${plural(tipN, "appel d'offres ouvert", "appels d'offres ouverts")}` : "Aucun appel d'offres ouvert"}
