@@ -31,6 +31,7 @@
   letter-spacing: -0.005em;
   text-transform: uppercase;
   text-wrap: balance;
+  color: var(--bleu);
 }
 .hero-sub {
   font-size: 18px;
@@ -39,11 +40,11 @@
 }
 .hero-figures {
   margin-top: 12px;
-  color: var(--gravier);
+  color: var(--ardoise);
   font-size: 15px;
 }
 .hero-figures .strong {
-  color: var(--asphalte);
+  color: var(--bleu);
 }
 
 /* Honesty box: a small panel, two highlighter strokes on the same scale. */
@@ -71,7 +72,7 @@
 .honesty-bars dt {
   font-size: 13px;
   line-height: 1.25;
-  color: var(--gravier);
+  color: var(--ardoise);
 }
 .honesty-hl {
   display: block;
@@ -85,7 +86,7 @@
   padding-left: 6px;
 }
 .honesty-hl.muted .hl-stroke {
-  background: var(--joint);
+  background: var(--trait);
 }
 .honesty-body .arrow-link {
   display: inline-flex;
@@ -109,11 +110,11 @@
   background: var(--panneau);
   font: inherit;
   font-size: 16px;
-  color: var(--asphalte);
+  color: var(--bleu);
   box-shadow: var(--lift);
 }
 .search-input::placeholder {
-  color: var(--gravier);
+  color: var(--ardoise);
   opacity: 1;
 }
 .search-input:focus-visible {
@@ -124,7 +125,7 @@
 }
 .search-count {
   font-size: 14px;
-  color: var(--gravier);
+  color: var(--ardoise);
   margin-bottom: 8px;
 }
 .search-results ul {
@@ -135,7 +136,7 @@
   background: var(--panneau);
 }
 .search-results li + li {
-  border-top: 1px solid var(--joint);
+  border-top: 1px solid var(--trait);
 }
 .search-results a {
   display: grid;
@@ -145,7 +146,7 @@
   text-decoration: none;
 }
 .search-results a:hover {
-  background: var(--beton);
+  background: var(--papier);
 }
 .search-results a:focus-visible {
   outline-offset: -3px;
@@ -162,7 +163,7 @@
 .sr-meta {
   grid-column: 1;
   font-size: 13px;
-  color: var(--gravier);
+  color: var(--ardoise);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -192,7 +193,7 @@
   transition: fill 80ms linear;
 }
 .dept path.zero {
-  stroke: var(--joint);
+  stroke: var(--trait);
 }
 .dept {
   cursor: pointer;
@@ -201,13 +202,13 @@
   outline: none;
 }
 .dept:focus-visible path {
-  stroke: var(--asphalte);
+  stroke: var(--bleu);
   stroke-width: 2.5;
 }
 .dept-hot,
 .dept-on {
   fill: var(--jaune);
-  stroke: var(--asphalte);
+  stroke: var(--bleu);
   stroke-width: 2;
   stroke-linejoin: round;
   fill-rule: evenodd;
@@ -223,23 +224,16 @@
   font-family: var(--f-mono);
   font-weight: 500;
   font-size: 15px;
-  fill: var(--asphalte);
+  fill: var(--encre);
   text-anchor: middle;
   dominant-baseline: central;
 }
 .lbl-light {
   fill: #fff;
 }
-/* #7C8285 gives neither text color AA contrast: a light halo carries the digits. */
-.lbl-halo {
-  paint-order: stroke;
-  stroke: #d4d7d4;
-  stroke-width: 3.5px;
-  stroke-linejoin: round;
-}
 .inset-box {
   fill: var(--panneau);
-  stroke: var(--joint);
+  stroke: var(--trait);
   stroke-width: 1.5;
 }
 .inset-title {
@@ -247,23 +241,23 @@
   font-weight: 600;
   font-size: 11px;
   letter-spacing: 0.1em;
-  fill: var(--gravier);
+  fill: var(--ardoise);
   pointer-events: none;
 }
 .inset-code {
   font-family: var(--f-mono);
   font-weight: 500;
-  fill: var(--asphalte);
+  fill: var(--bleu);
   letter-spacing: 0;
 }
 .inset-frame {
   fill: none;
-  stroke: var(--asphalte);
+  stroke: var(--bleu);
   stroke-width: 1.2;
   pointer-events: none;
 }
 .inset-leader {
-  stroke: var(--asphalte);
+  stroke: var(--bleu);
   stroke-width: 1;
   pointer-events: none;
 }
@@ -271,7 +265,7 @@
   position: absolute;
   z-index: 5;
   transform: translate(-50%, calc(-100% - 14px));
-  background: var(--asphalte);
+  background: var(--encre);
   color: #fff;
   padding: 8px 12px;
   border-radius: 2px;
@@ -286,7 +280,7 @@
   font-weight: 600;
 }
 .map-tip .mono {
-  color: var(--joint);
+  color: var(--trait);
   font-weight: 400;
   margin-left: 4px;
 }
@@ -312,7 +306,7 @@
 .sw {
   width: 16px;
   height: 12px;
-  border: 1px solid rgba(28, 31, 34, 0.25);
+  border: 1px solid rgba(19, 29, 59, 0.25);
 }
 
 /* Department list, sorted by count. Doubles the map. */
@@ -322,11 +316,11 @@
 .dept-list ol {
   columns: 4;
   column-gap: 32px;
-  border-top: 2px solid var(--asphalte);
+  border-top: 2px solid var(--bleu);
 }
 .dept-list li {
   break-inside: avoid;
-  border-bottom: 1px solid var(--joint);
+  border-bottom: 1px solid var(--trait);
 }
 .dept-list a {
   display: grid;
@@ -347,10 +341,10 @@
 }
 .dl-code {
   font-size: 13px;
-  color: var(--gravier);
+  color: var(--ardoise);
 }
 a[aria-current='page'] .dl-code {
-  color: var(--asphalte);
+  color: var(--bleu);
 }
 .dl-name {
   overflow: hidden;
@@ -359,13 +353,13 @@ a[aria-current='page'] .dl-code {
 }
 .dl-bar {
   height: 4px;
-  background: var(--beton);
+  background: var(--papier);
   position: relative;
 }
 .dl-bar span {
   position: absolute;
   inset: 0 auto 0 0;
-  background: var(--gravier);
+  background: var(--bleu);
 }
 .dl-n {
   text-align: right;
@@ -385,9 +379,9 @@ a[aria-current='page'] .dl-code {
   padding-bottom: 24px;
 }
 .dept-prompt p {
-  border-top: 2px solid var(--asphalte);
+  border-top: 2px solid var(--bleu);
   padding-top: 16px;
-  color: var(--gravier);
+  color: var(--ardoise);
 }
 .dept-section {
   padding-top: 32px;
@@ -398,7 +392,7 @@ a[aria-current='page'] .dl-code {
   align-items: flex-end;
   flex-wrap: wrap;
   gap: 16px 32px;
-  border-bottom: 2px solid var(--asphalte);
+  border-bottom: 2px solid var(--bleu);
   padding-bottom: 16px;
   margin-bottom: 32px;
 }
@@ -409,6 +403,7 @@ a[aria-current='page'] .dl-code {
   line-height: 0.95;
   text-transform: uppercase;
   text-wrap: balance;
+  color: var(--bleu);
 }
 .sort {
   display: flex;

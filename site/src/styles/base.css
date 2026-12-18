@@ -1,12 +1,21 @@
 /* Tokens from DESIGN.md */
 :root {
-  --beton: #e4e6e3;
-  --panneau: #ffffff;
-  --asphalte: #1c1f22;
-  --gravier: #5e656b;
-  --joint: #c9cdca;
-  --jaune: #ffc800;
-  --rubalise: #d32a1e;
+  --papier: #faf8f2; /* page */
+  --panneau: #ffffff; /* panels */
+  --jaune: #ffc800; /* roadworks sign yellow: header, favorites, selection */
+  --bleu: #1d43a6; /* plan blue: titles, panel bands, rules */
+  --encre: #131d3b; /* text, also on yellow */
+  --ardoise: #56627e; /* secondary text */
+  --trait: #c3d2ec; /* hairlines */
+  --rubalise: #d8301f; /* only a deadline less than 3 days away */
+
+  /* Map: open tenders per department, from none to the most */
+  --carte-0: #ffffff;
+  --carte-1: #c5d7f5;
+  --carte-2: #94b2ea;
+  --carte-3: #6288da;
+  --carte-4: #3a5fc2;
+  --carte-5: #162f7a;
 
   --f-display: 'Big Shoulders Display', 'Arial Narrow', sans-serif;
   --f-sans: 'IBM Plex Sans', system-ui, sans-serif;
@@ -16,8 +25,8 @@
   --max: 1200px;
   --gutter: 32px;
   --radius: 3px;
-  --lift: 3px 3px 0 var(--joint);
-  --border: 2px solid var(--asphalte);
+  --lift: 3px 3px 0 var(--trait);
+  --border: 2px solid var(--bleu);
 }
 
 *,
@@ -33,8 +42,8 @@ html {
 
 body {
   margin: 0;
-  background: var(--beton);
-  color: var(--asphalte);
+  background: var(--papier);
+  color: var(--encre);
   font-family: var(--f-sans);
   font-size: 16px;
   line-height: 1.5;
@@ -84,7 +93,7 @@ button {
 }
 
 :focus-visible {
-  outline: 2px solid var(--asphalte);
+  outline: 2px solid var(--bleu);
   outline-offset: 3px;
 }
 
@@ -122,7 +131,7 @@ button {
   line-height: 16px;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: var(--gravier);
+  color: var(--ardoise);
 }
 
 .skip {
@@ -130,8 +139,8 @@ button {
   left: 8px;
   top: -60px;
   z-index: 20;
-  background: var(--jaune);
-  color: var(--asphalte);
+  background: var(--encre);
+  color: #fff;
   padding: 8px 16px;
   font-weight: 600;
 }
@@ -154,13 +163,13 @@ button {
   padding: 6px 16px;
 }
 
-/* Header: an asphalt band, like the top of a site board. */
+/* Header: black on yellow, like a temporary roadworks sign. */
 .site-header {
-  background: var(--asphalte);
-  color: #fff;
+  background: var(--jaune);
+  color: var(--encre);
 }
 .site-header :focus-visible {
-  outline-color: #fff;
+  outline-color: var(--encre);
 }
 .site-header-row {
   display: flex;
@@ -201,7 +210,7 @@ button {
   letter-spacing: 0.1em;
   text-transform: uppercase;
   text-decoration: none;
-  color: #fff;
+  color: var(--encre);
   position: relative;
 }
 .nav-link::after {
@@ -214,17 +223,17 @@ button {
   background: transparent;
 }
 .nav-link:hover::after {
-  background: var(--joint);
+  background: rgba(19, 29, 59, 0.35);
 }
 .nav-link[aria-current='page']::after {
-  background: var(--jaune);
+  background: var(--encre);
 }
 
 /* Footer */
 .site-footer {
   margin-top: 96px;
   border-top: var(--border);
-  background: var(--beton);
+  background: var(--papier);
 }
 .site-footer-row {
   display: flex;
@@ -234,7 +243,7 @@ button {
   padding-top: 24px;
   padding-bottom: 40px;
   font-size: 14px;
-  color: var(--gravier);
+  color: var(--ardoise);
 }
 .site-footer-row p:first-child {
   max-width: 70ch;
@@ -244,7 +253,7 @@ button {
   font-size: 13px;
 }
 
-/* Generic panel: white surface, 2px asphalt border, asphalt band on top, hard 3px joint offset. */
+/* Generic panel: white surface, 2px blue border, blue band on top, hard 3px offset in the hairline color. */
 .panel {
   background: var(--panneau);
   border: var(--border);
@@ -252,7 +261,7 @@ button {
   box-shadow: var(--lift);
 }
 .panel-head {
-  background: var(--asphalte);
+  background: var(--bleu);
   color: #fff;
   display: flex;
   justify-content: space-between;
@@ -261,7 +270,7 @@ button {
   padding: 12px 20px 14px;
 }
 .panel-head .tag {
-  color: var(--joint);
+  color: var(--trait);
 }
 .panel-head.small {
   padding: 8px 16px;
@@ -275,6 +284,7 @@ button {
   line-height: 0.92;
   letter-spacing: -0.005em;
   text-transform: uppercase;
+  color: var(--bleu);
 }
 .page-sub {
   margin-top: 16px;
@@ -329,11 +339,11 @@ button {
   border-radius: 0 var(--radius) var(--radius) 0;
 }
 .seg[aria-pressed='true'] {
-  background: var(--asphalte);
+  background: var(--bleu);
   color: #fff;
 }
 .seg:hover:not([aria-pressed='true']) {
-  background: var(--beton);
+  background: var(--papier);
 }
 .seg:focus-visible {
   position: relative;
@@ -341,18 +351,18 @@ button {
 }
 
 .empty {
-  color: var(--gravier);
+  color: var(--ardoise);
   max-width: 60ch;
 }
 .loading {
-  color: var(--gravier);
+  color: var(--ardoise);
   padding: 24px 0;
 }
 .load-error {
   margin: 32px auto;
   padding-top: 16px;
   padding-bottom: 16px;
-  border-left: 4px solid var(--asphalte);
+  border-left: 4px solid var(--bleu);
 }
 .load-error.compact {
   margin: 16px 0;

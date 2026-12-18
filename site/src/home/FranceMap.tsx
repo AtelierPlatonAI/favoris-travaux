@@ -23,8 +23,9 @@ export const MAP_NAMES: Record<string, string> = Object.fromEntries(
   [...MAP.shapes, ...MAP.dom].map((s) => [s.code, s.name]),
 );
 
-export const RAMP = ['#D4D7D4', '#A9AEAD', '#7C8285', '#4B5156', '#1C1F22'];
-export const EMPTY = '#EEF0ED';
+// The colors live in base.css (--carte-0 to --carte-5), with the rest of the palette.
+export const RAMP = ['var(--carte-1)', 'var(--carte-2)', 'var(--carte-3)', 'var(--carte-4)', 'var(--carte-5)'];
+export const EMPTY = 'var(--carte-0)';
 const LABEL_ROOM = 10.5;
 
 // Five classes from the quantiles of the non zero counts, rounded to readable bounds.
@@ -83,7 +84,7 @@ export function FranceMap({ counts, bounds, selected }: Props) {
   };
   const labelClass = (code: string) => {
     const k = classOf(counts[code] ?? 0, bounds);
-    return k >= 3 ? 'lbl lbl-light' : k === 2 ? 'lbl lbl-halo' : 'lbl';
+    return k >= 3 ? 'lbl lbl-light' : 'lbl';
   };
 
   // Tooltip at the pointer, or at the label point for keyboard focus.
@@ -118,7 +119,7 @@ export function FranceMap({ counts, bounds, selected }: Props) {
         onFocus={() => place(s.code, undefined, s.label)}
         onBlur={() => setTip(null)}
       >
-        <path d={s.d} fill={fill(s.code)} className={counts[s.code] ? undefined : 'zero'} />
+        <path d={s.d} style={{ fill: fill(s.code) }} className={counts[s.code] ? undefined : 'zero'} />
       </a>
     );
   };

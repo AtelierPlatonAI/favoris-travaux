@@ -31,7 +31,7 @@
 .ph-hour {
   font-weight: 400;
   font-size: 14px;
-  color: var(--joint);
+  color: var(--trait);
 }
 .ph-date.urgent {
   background: var(--rubalise);
@@ -44,7 +44,7 @@
   color: #fff;
 }
 .ph-date.closed {
-  color: var(--joint);
+  color: var(--trait);
 }
 
 .tender .panel-body,
@@ -71,21 +71,21 @@
   display: flex;
   flex-wrap: wrap;
   font-size: 14px;
-  color: var(--gravier);
+  color: var(--ardoise);
 }
 .t-meta > span:not(:last-child)::after {
   content: '·';
   margin: 0 8px;
 }
 .t-meta a {
-  color: var(--asphalte);
+  color: var(--bleu);
 }
 .t-unknown {
   margin-top: 12px;
   font-size: 14px;
-  color: var(--gravier);
+  color: var(--ardoise);
   padding-left: 12px;
-  border-left: 3px solid var(--joint);
+  border-left: 3px solid var(--trait);
   max-width: 80ch;
 }
 
@@ -108,17 +108,17 @@
   font-size: 11px;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: var(--gravier);
+  color: var(--ardoise);
   padding: 8px 20px 6px;
-  border-top: 2px solid var(--asphalte);
-  border-bottom: 1px solid var(--joint);
+  border-top: 2px solid var(--bleu);
+  border-bottom: 1px solid var(--trait);
 }
 .lots thead th + th {
   padding-left: 16px;
 }
 .lot > * {
   vertical-align: top;
-  border-bottom: 1px solid var(--joint);
+  border-bottom: 1px solid var(--trait);
   padding-top: 14px;
   padding-bottom: 12px;
 }
@@ -147,7 +147,7 @@
 .lot-favs {
   padding-left: 16px;
   padding-right: 20px;
-  border-left: 1px solid var(--joint);
+  border-left: 1px solid var(--trait);
 }
 .favs {
   display: flex;
@@ -210,7 +210,7 @@
   margin-top: 2px;
   font-size: 13px;
   line-height: 1.45;
-  color: var(--gravier);
+  color: var(--ardoise);
   max-width: 72ch;
 }
 .fav-ev {
@@ -220,7 +220,7 @@
   content: ', ';
 }
 .same-buyer {
-  color: var(--asphalte);
+  color: var(--bleu);
   font-weight: 600;
 }
 .lot.is-open .favs {
@@ -240,16 +240,16 @@
 }
 .confidence {
   font-size: 13px;
-  color: var(--gravier);
+  color: var(--ardoise);
   margin-left: auto;
 }
 .confidence .mono {
-  color: var(--asphalte);
+  color: var(--bleu);
   font-weight: 500;
 }
 .no-fav {
   font-size: 14px;
-  color: var(--gravier);
+  color: var(--ardoise);
   line-height: 28px;
 }
 .only-mobile {
@@ -261,7 +261,7 @@
   width: 100%;
   min-height: 48px;
   border: 0;
-  border-top: 2px solid var(--asphalte);
+  border-top: 2px solid var(--bleu);
   background: var(--panneau);
   font-weight: 600;
   font-size: 15px;
@@ -272,7 +272,7 @@
   text-underline-offset: 3px;
 }
 .more-lots:hover {
-  background: var(--beton);
+  background: var(--papier);
 }
 .more-lots:focus-visible {
   outline-offset: -4px;
@@ -299,11 +299,11 @@
 }
 .crumb .mono {
   font-weight: 400;
-  color: var(--gravier);
+  color: var(--ardoise);
 }
 .crumb-id {
   font-size: 13px;
-  color: var(--gravier);
+  color: var(--ardoise);
 }
 .empty-block p + p {
   margin-top: 16px;
@@ -352,11 +352,11 @@
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
     column-gap: 12px;
-    border-top: 1px solid var(--joint);
+    border-top: 1px solid var(--trait);
     padding: 12px 16px 8px;
   }
   .lots tbody .lot:first-child {
-    border-top: 2px solid var(--asphalte);
+    border-top: 2px solid var(--bleu);
   }
   .lot > * {
     border: 0 !important;

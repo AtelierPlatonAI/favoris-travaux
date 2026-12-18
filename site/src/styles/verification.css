@@ -12,7 +12,7 @@
   gap: 24px 64px;
   margin-top: 40px;
   padding-bottom: 32px;
-  border-bottom: 2px solid var(--asphalte);
+  border-bottom: 2px solid var(--bleu);
 }
 .big-number {
   font-family: var(--f-display);
@@ -23,6 +23,7 @@
   font-variant-numeric: tabular-nums;
   display: flex;
   align-items: baseline;
+  color: var(--bleu);
 }
 .big-number > span:first-child {
   min-width: 1.05em;
@@ -42,7 +43,7 @@
   padding-bottom: 6px;
 }
 .fig-side > div {
-  border-top: 2px solid var(--asphalte);
+  border-top: 2px solid var(--bleu);
   padding-top: 10px;
   display: flex;
   flex-direction: column-reverse;
@@ -52,7 +53,7 @@
 .fig-side dt {
   font-size: 14px;
   line-height: 1.35;
-  color: var(--gravier);
+  color: var(--ardoise);
 }
 .fig-side dd {
   font-size: 32px;
@@ -60,7 +61,7 @@
   font-weight: 500;
 }
 .fig-ref {
-  border-top-color: var(--joint) !important;
+  border-top-color: var(--trait) !important;
 }
 
 .board {
@@ -81,7 +82,7 @@
   font-size: 13px;
 }
 .seg[aria-pressed='true'] .seg-n {
-  color: var(--joint);
+  color: var(--trait);
 }
 .board-legend {
   margin-top: 16px;
@@ -102,7 +103,7 @@
   gap: 8px;
 }
 .keys .mono {
-  color: var(--gravier);
+  color: var(--ardoise);
 }
 .key {
   width: 12px;
@@ -113,10 +114,10 @@
   background: var(--jaune);
 }
 .key-missed {
-  background: var(--gravier);
+  background: var(--carte-3);
 }
 .key-absent {
-  border: 1.5px solid var(--joint);
+  border: 1.5px solid var(--trait);
   background: var(--panneau);
 }
 
@@ -133,7 +134,7 @@
   width: fit-content;
 }
 .tiling-focus:focus-visible {
-  outline: 2px solid var(--asphalte);
+  outline: 2px solid var(--bleu);
   outline-offset: 6px;
 }
 .tiling svg {
@@ -145,11 +146,11 @@
   fill: var(--jaune);
 }
 .sq-missed {
-  fill: var(--gravier);
+  fill: var(--carte-3);
 }
 .sq-absent {
   fill: var(--panneau);
-  stroke: var(--joint);
+  stroke: var(--trait);
   stroke-width: 1.5;
 }
 .wave .sq {
@@ -169,7 +170,7 @@
 .sq-hover,
 .sq-active {
   fill: none;
-  stroke: var(--asphalte);
+  stroke: var(--bleu);
   stroke-width: 2;
   pointer-events: none;
 }
@@ -185,7 +186,7 @@
   margin-left: 16px;
   margin-top: 14px;
   width: 260px;
-  background: var(--asphalte);
+  background: var(--encre);
   color: #fff;
   padding: 8px 12px;
   border-radius: 2px;
@@ -196,7 +197,7 @@
   flex-direction: column;
 }
 .tile-tip .mono {
-  color: var(--joint);
+  color: var(--trait);
 }
 .tile-tip strong {
   font-weight: 600;
@@ -213,7 +214,7 @@
   gap: 16px;
   margin-top: 10px;
   font-size: 13px;
-  color: var(--gravier);
+  color: var(--ardoise);
 }
 
 .board-side {
@@ -236,15 +237,15 @@
   background: var(--jaune);
 }
 .st-missed {
-  background: var(--gravier);
+  background: var(--bleu);
   color: #fff;
 }
 .st-absent {
-  border: 1.5px solid var(--joint);
+  border: 1.5px solid var(--trait);
   padding: 1px 7px;
 }
 .case-cols {
-  border-top: 2px solid var(--asphalte);
+  border-top: 2px solid var(--bleu);
   padding: 14px 20px 8px;
   display: flex;
   flex-direction: column;
@@ -262,7 +263,7 @@
 }
 .case-rank {
   font-size: 13px;
-  color: var(--gravier);
+  color: var(--ardoise);
   line-height: 26px;
 }
 .case-name,
@@ -279,11 +280,11 @@
   width: calc(100% + 4px);
 }
 .case-favs .won .case-rank {
-  color: var(--asphalte);
+  color: var(--bleu);
   font-weight: 500;
 }
 .case-winner {
-  border-top: 1px solid var(--joint);
+  border-top: 1px solid var(--trait);
   padding-top: 12px;
 }
 .case-winner .case-name {
@@ -291,17 +292,17 @@
 }
 .case-siren {
   font-size: 13px;
-  color: var(--gravier);
+  color: var(--ardoise);
   margin-top: 2px;
 }
 .case-nav {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  border-top: 1px solid var(--joint);
+  border-top: 1px solid var(--trait);
   padding: 4px 8px;
   font-size: 13px;
-  color: var(--gravier);
+  color: var(--ardoise);
 }
 .nav-btn {
   min-width: 44px;
@@ -313,7 +314,7 @@
   border-radius: 2px;
 }
 .nav-btn:hover {
-  background: var(--beton);
+  background: var(--papier);
 }
 
 /* Method page: one narrow column */
@@ -332,8 +333,9 @@
   text-transform: uppercase;
   letter-spacing: 0.01em;
   padding-top: 12px;
-  border-top: 2px solid var(--asphalte);
+  border-top: 2px solid var(--bleu);
   margin-bottom: 16px;
+  color: var(--bleu);
 }
 .method p {
   font-size: 17px;
@@ -362,7 +364,7 @@
   top: 0.6em;
   width: 8px;
   height: 8px;
-  background: var(--asphalte);
+  background: var(--bleu);
 }
 .method-author p:first-of-type {
   max-width: 60ch;

@@ -23,23 +23,28 @@ Ce qu'on évite exprès : fond crème avec serif et accent terracotta, fond noir
 
 ## Couleurs
 
-Celles d'un chantier : béton, panneau blanc, asphalte, jaune de signalisation temporaire. Une seule couleur vive.
+Deux couleurs franches : le jaune de la signalisation temporaire et le bleu des plans. Le reste est du papier et de l'encre.
+(Première version en gris béton et noir asphalte : jugée trop terne le 2026-12-18.)
 
 | Nom | Hex | Rôle |
 |---|---|---|
-| béton | `#E4E6E3` | fond de page |
+| papier | `#FAF8F2` | fond de page |
 | panneau | `#FFFFFF` | surface des panneaux et encadrés |
-| asphalte | `#1C1F22` | texte, bandeaux, traits forts |
-| gravier | `#5E656B` | texte secondaire |
-| joint | `#C9CDCA` | filets, bordures |
-| jaune chantier | `#FFC800` | surligneur, sélection, « trouvé » ; jamais en couleur de texte sur fond clair |
-| rubalise | `#D32A1E` | seulement une date limite à moins de 3 jours |
+| jaune chantier | `#FFC800` | en-tête (texte encre dessus, comme un panneau de déviation), surligneur des favoris, sélection, « trouvé » ; jamais en couleur de texte sur fond clair |
+| bleu plan | `#1D43A6` | grands titres, bandeaux des panneaux, traits forts, liens |
+| encre | `#131D3B` | texte courant, texte sur jaune, infobulles |
+| ardoise | `#56627E` | texte secondaire |
+| trait | `#C3D2EC` | filets, bordures, ombre décalée |
+| rubalise | `#D8301F` | seulement une date limite à moins de 3 jours |
 
-Carte : échelle séquentielle en gris d'asphalte, du clair au foncé, 5 classes :
-`#D4D7D4`, `#A9AEAD`, `#7C8285`, `#4B5156`, `#1C1F22` ; département sans appel d'offres : `#EEF0ED`.
-Département survolé ou sélectionné : jaune chantier avec contour asphalte. Le jaune n'apparaît nulle part ailleurs sur la carte.
+Carte : échelle séquentielle en bleus, du clair au foncé, 5 classes (`--carte-1` à `--carte-5` dans `base.css`) :
+`#C5D7F5`, `#94B2EA`, `#6288DA`, `#3A5FC2`, `#162F7A` ; département sans appel d'offres : blanc.
+Numéros en encre sur les 3 classes claires, en blanc sur les 2 foncées.
+Département survolé ou sélectionné : jaune chantier avec contour bleu. Le jaune n'apparaît nulle part ailleurs sur la carte.
 
-Contraste AA partout. Texte asphalte sur jaune : oui. Texte jaune sur clair : jamais.
+Pavage de la vérification : jaune (trouvé), bleu moyen `--carte-3` (gagnant hors des 5 favoris), blanc cerné (gagnant absent de la liste).
+
+Contraste AA partout. Texte encre sur jaune : oui. Texte blanc sur bleu plan : oui. Texte jaune sur clair : jamais.
 
 ## Typographie
 
@@ -57,8 +62,8 @@ libellés de panneau en petites capitales Plex Sans 600 à 11 ou 12 px avec inte
 
 ## Formes
 
-Rectangles nets, rayon 3 px au plus. Un panneau a un bandeau asphalte en haut et une bordure asphalte de 2 px.
-Pas d'ombre floue ; si besoin de relief, un décalage dur de 3 px couleur joint. Grille de 8 px. Largeur de contenu 1200 px au plus.
+Rectangles nets, rayon 3 px au plus. Un panneau a un bandeau bleu en haut et une bordure bleue de 2 px.
+Pas d'ombre floue ; si besoin de relief, un décalage dur de 3 px couleur trait. Grille de 8 px. Largeur de contenu 1200 px au plus.
 
 ## Écrans
 
@@ -70,7 +75,7 @@ FAVORIS TRAVAUX                              Carte  Vérification  Méthode
 ---------------------------------------------------------------------------
 QUI EST FAVORI POUR CHAQUE          |
 APPEL D'OFFRES DE TRAVAUX ?         |          carte de France
-sous-titre                          |          gris d'asphalte
+sous-titre                          |          bleus
 1 379 appels d'offres ouverts ..    |          numéros des départements
 [ encadré honnêteté 37 % / 20 % ]   |          encart Île-de-France, encarts DOM
 [ recherche ]                       |          légende
@@ -89,7 +94,7 @@ NORD : 42 APPELS D'OFFRES OUVERTS                       tri : date limite
 ### Panneau d'un appel d'offres
 ```
 +-----------------------------------------------------------------------+
-| MAÎTRE D'OUVRAGE  VILLE DE BOUGUENAIS           DATE LIMITE  29 JANV. |   bandeau asphalte, texte blanc
+| MAÎTRE D'OUVRAGE  VILLE DE BOUGUENAIS           DATE LIMITE  29 JANV. |   bandeau bleu, texte blanc
 +-----------------------------------------------------------------------+
 | Remplacement de la toiture par un bac acier du groupe scolaire ..     |   Plex Sans
 | Procédure adaptée · Couverture · Publié le 17 déc. · Avis BOAMP ->    |
@@ -100,7 +105,7 @@ NORD : 42 APPELS D'OFFRES OUVERTS                       tri : date limite
 ```
 - Replié : le premier favori de chaque lot. Déplié : les 5, chacun avec son trait de surligneur proportionnel à `p`
   (échelle linéaire commune à toute la page, plafonnée), son pourcentage en Plex Mono, ses raisons en une ligne de
-  texte gravier, et un exemple de marché déjà gagné.
+  texte ardoise, et un exemple de marché déjà gagné.
 - La confiance du lot (« Chance que le gagnant soit parmi ces 5 ») se lit en bas du lot.
 - Un avis à 20 lots doit rester lisible : lots repliés par défaut au-delà de 3, avec « Voir les 17 autres lots ».
 - `#/ao/<id>` montre le même panneau seul, entièrement déplié, partageable.
@@ -108,7 +113,7 @@ NORD : 42 APPELS D'OFFRES OUVERTS                       tri : date limite
 ### Vérification
 - Grand chiffre en titrage (le taux de top 5), les trois chiffres secondaires à côté, en Plex Mono.
 - Un pavage : un carré par appel d'offres (2 129), rangés par date d'attribution. Trouvé (rang 1 à 5) : jaune plein.
-  Manqué mais dans la liste : gris gravier plein. Gagnant absent de la liste : carré vide à bordure joint.
+  Manqué mais dans la liste : bleu moyen plein. Gagnant absent de la liste : carré vide à bordure trait.
   Le remplissage ou non double la couleur, pour les daltoniens.
 - Clic ou touche Entrée sur un carré : le cas s'ouvre en panneau à côté (en dessous sur mobile) avec nos 5 favoris et
   le vrai gagnant, surligné s'il est dans la liste.
@@ -125,9 +130,9 @@ Dans un panneau, le tableau des lots passe en blocs empilés. Cibles tactiles de
 
 ## Finition
 
-- Focus clavier visible (contour asphalte de 2 px, décalé), balises sémantiques, `lang="fr"`.
+- Focus clavier visible (contour bleu de 2 px, décalé), balises sémantiques, `lang="fr"`.
 - Dates en français (« 29 janv. 2027 »), pourcentages arrondis à l'unité, espace insécable avant « % » et « : ».
 - Titre, description, image de partage `og.png` 1200 x 630 dans le style du panneau (le lien sera partagé sur LinkedIn),
-  favicon : un mini panneau jaune et asphalte.
+  favicon : un mini panneau jaune et bleu.
 - États vides et erreurs de chargement écrits, dans le ton de `COPY.md`.
 - Si `meta.json` contient `"sample": true`, un bandeau rubalise « DONNÉES D'EXEMPLE » reste affiché en haut de chaque page.
