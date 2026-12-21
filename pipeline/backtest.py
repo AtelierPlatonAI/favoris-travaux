@@ -21,7 +21,6 @@ from pathlib import Path
 import lightgbm as lgb
 import numpy as np
 import pandas as pd
-from sklearn.isotonic import IsotonicRegression
 
 from pipeline.config import DATA_DIR, MODELS_DIR, NEG_PER_TENDER, TEST_Q, TRAIN_Q, VALID_Q
 from pipeline.engine import (CATEGORICAL, FEATURES, QUERY_COLUMNS, Engine, apply_calibration, load_model,
@@ -239,12 +238,30 @@ def link_notices(a: pd.DataFrame, df: pd.DataFrame) -> pd.DataFrame:
 
 
 # ---------------------------------------------------------------- calibration
+def _platt(z: np.ndarray, y: np.ndarray, iters: int = 100) -> tuple[float, float]:
+    """Logistic regression of y on z without penalty (Newton's method): p = sigmoid(a * z + b)."""
+    a, b = 1.0, 0.0
+    for _ in range(iters):
+        p = 1.0 / (1.0 + np.exp(-(a * z + b)))
+        w = p * (1.0 - p)
+        grad = np.array([np.dot(p - y, z), np.sum(p - y)])
+        hess = np.array([[np.dot(w, z * z), np.dot(w, z)], [np.dot(w, z), np.sum(w)]])
+        step = np.linalg.solve(hess, grad)
+        a, b = a - float(step[0]), b - float(step[1])
+        if np.abs(step).max() < 1e-12:
+            break
+    return a, b
+
+
 def fit_calibration(P: pd.DataFrame, scores: np.ndarray) -> dict:
-    """Isotonic map from the softmax share of the score inside a query to the probability of winning."""
-    share = softmax_share(P["tid"].values, scores)
-    iso = IsotonicRegression(y_min=0.0, y_max=1.0, increasing=True, out_of_bounds="clip")
-    iso.fit(share, P["y"].values.astype("float64"))
-    return {"x": [float(v) for v in iso.X_thresholds_], "y": [float(v) for v in iso.y_thresholds_]}
+    """Platt scaling of the softmax share of the score inside a query: p = sigmoid(a * logit(share) + b), smooth and
+    monotone (decision of 2026-12-21: the isotonic map shown before gave steps, the same 60 % for many favorites).
+    Stored with a and b, and as a dense (x, y) grid that np.interp reads (error below 1e-5)."""
+    share = np.clip(softmax_share(P["tid"].values, scores), 1e-12, 1 - 1e-12)
+    a, b = _platt(np.log(share / (1 - share)), P["y"].values.astype("float64"))
+    z = np.linspace(-25.0, 25.0, 2001)
+    x, y = 1.0 / (1.0 + np.exp(-z)), 1.0 / (1.0 + np.exp(-(a * z + b)))
+    return {"method": "platt", "a": a, "b": b, "x": [float(v) for v in x], "y": [float(v) for v in y]}
 
 
 def as_of_calibration(eng: Engine, model) -> tuple[dict, dict]:
@@ -256,7 +273,8 @@ def as_of_calibration(eng: Engine, model) -> tuple[dict, dict]:
     P = as_of_blocks(eng, view, pub)
     cal = fit_calibration(P, predict(model, P))
     n = int(P["tid"].nunique())
-    fit = {"inputs": "notice", "history": "public when the notice was published", "quarter": VALID_Q[0],
+    fit = {"method": "platt", "a": round(cal["a"], 6), "b": round(cal["b"], 6),
+           "inputs": "notice", "history": "public when the notice was published", "quarter": VALID_Q[0],
            "queries": n, "pairs": int(len(P)), "winner_in_candidates": round(float(P["y"].sum() / n), 4)}
     log("calibration fit", json.dumps(fit))
     return cal, fit

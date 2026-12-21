@@ -65,7 +65,8 @@ class Engine:
 def load_model(models_dir: Path = MODELS_DIR)   # lightgbm.Booster from models/model.txt
 def win_probability(P: pd.DataFrame, scores: np.ndarray, models_dir: Path = MODELS_DIR) -> np.ndarray
     # calibrated probability that each candidate wins: softmax of the scores inside each tid, then the
-    # monotone mapping stored in models/calibration.json ({"x": [...], "y": [...]}, applied with np.interp)
+    # monotone mapping stored in models/calibration.json ({"x": [...], "y": [...]}, applied with np.interp):
+    # Platt scaling since 2026-12-21, p = sigmoid(a * logit(share) + b), a and b also stored, x a dense grid
 ```
 
 ## JSON read by the site (`site/public/data/`)

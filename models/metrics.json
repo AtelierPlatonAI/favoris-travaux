@@ -51,6 +51,9 @@
   "ndcg@5": 0.3312
  },
  "calibration_fit": {
+  "method": "platt",
+  "a": 1.066709,
+  "b": -0.033612,
   "inputs": "notice",
   "history": "public when the notice was published",
   "quarter": "2025-10-01",
@@ -60,32 +63,32 @@
  },
  "calibration_check": {
   "n": 2129,
-  "mean_psum_top5": 0.3634,
+  "mean_psum_top5": 0.3618,
   "actual_top5_rate": 0.3523,
   "by_tercile": [
    {
     "tercile": 1,
     "n": 710,
-    "psum_min": 0.0455,
-    "psum_max": 0.271,
-    "mean_psum_top5": 0.2032,
-    "actual_top5_rate": 0.2042
+    "psum_min": 0.0467,
+    "psum_max": 0.2596,
+    "mean_psum_top5": 0.1916,
+    "actual_top5_rate": 0.2
    },
    {
     "tercile": 2,
     "n": 709,
-    "psum_min": 0.2713,
-    "psum_max": 0.4147,
-    "mean_psum_top5": 0.3431,
-    "actual_top5_rate": 0.3188
+    "psum_min": 0.2596,
+    "psum_max": 0.4161,
+    "mean_psum_top5": 0.3365,
+    "actual_top5_rate": 0.3131
    },
    {
     "tercile": 3,
     "n": 710,
-    "psum_min": 0.4148,
-    "psum_max": 0.8728,
-    "mean_psum_top5": 0.544,
-    "actual_top5_rate": 0.5338
+    "psum_min": 0.4164,
+    "psum_max": 0.9582,
+    "mean_psum_top5": 0.5572,
+    "actual_top5_rate": 0.5437
    }
   ]
  },
