@@ -77,3 +77,68 @@ Thomas Bourgeois, atelier-platon.ai. Je construis ce genre d'outil à la demande
 ## Pied de page
 
 Données publiques : BOAMP et données essentielles de la commande publique. Un favori n'est pas un gagnant. Mis à jour chaque nuit.
+
+## Recherche d'entreprise (`#/entreprises`)
+
+- Navigation : Entreprises
+- Titre : Où votre entreprise est-elle bien placée ?
+- Sous-titre : Cherchez une entreprise parmi les {firms} qui ont gagné un marché public de travaux depuis 2018. Pour chacune : les appels d'offres ouverts où elle est la mieux placée, et ses principaux concurrents.
+- Champ : Nom de l'entreprise ou SIREN
+- Résultat : {name} · {département} · {wins} marchés · {top10} lots ouverts dans ses 10 premiers (si top10 > 0)
+- Nombre de résultats : {n} entreprises / Aucune entreprise trouvée. Le site ne connaît que celles qui ont déjà gagné un marché public de travaux.
+- Liste : Premières favorites aujourd'hui / {top1} lots où elle est en tête
+- Chargement : Chargement de la liste des entreprises.
+
+## Page d'une entreprise (`#/entreprise/<siren>`)
+
+- Libellé : Entreprise · SIREN {siren} · {département principal}
+- Chapeau : {wins} marchés publics de travaux gagnés depuis 2018, dont {wins_24m} ces deux dernières années.
+  - si top10 > 0 : Parmi les 10 favoris de {top10} lots ouverts aujourd'hui.
+  - sinon : Aucun lot ouvert aujourd'hui ne la place parmi les 10 favoris.
+- Planche : légende Marchés gagnés par département / cartouche Dessin, Marchés, Départements, Premier, Dernier, Source (DECP)
+- Nomenclature : + {n} autres départements
+
+### Ses meilleures chances en ce moment
+- Sous-titre : Les {n} lots ouverts où elle est le mieux placée, sur {candidate} où elle figure dans notre liste.
+- Rang : Premier favori / {rank}e favori
+- Bloc des raisons : Ce qui la place ici
+- Familles : Intitulés proches / Acheteur / Département et métier / Profil
+- Phrases (n'afficher que celles dont les chiffres ne sont pas nuls) :
+  - Intitulés proches : {similar_wins} marchés aux intitulés proches dans le département
+  - Acheteur : {buyer_wins} marchés gagnés chez cet acheteur, le dernier en {buyer_last_year}
+  - Département et métier : {dept_trade_wins} marchés de ce métier dans le département (sinon : {region_trade_wins} marchés de ce métier dans la région)
+  - Profil : {trade_share} % de ses marchés sont dans ce métier, {total_wins} au total
+- Exemple : Déjà gagné : « {title} » ({year}) / chez cet acheteur
+- Devant elle : Devant : {name}, {p} %
+- Repli : Voir les {n} autres / Replier
+- Vide : Aucun appel d'offres ouvert aujourd'hui ne la place dans notre liste. La liste change chaque nuit.
+
+### Ses principaux concurrents
+- Sous-titre : Les entreprises qui gagnent sur le même terrain qu'elle depuis 3 ans : chez les mêmes acheteurs, dans les mêmes métiers et les mêmes départements.
+- Carte : Concurrent {i} / Terrain commun : {strength} %
+- Lignes :
+  - {shared_buyers} acheteurs en commun, dont {buyer 1} et {buyer 2} (1 acheteur en commun : {buyer 1})
+  - Même métier : {label} dans le département {dept name} ({dept})
+  - Devant elle sur {ahead_open} lots ouverts (si > 0)
+- Exemple : Dernier marché gagné chez un acheteur commun : « {title} » ({year})
+- Vide : Pas assez de marchés ces 3 dernières années pour lui trouver des concurrents.
+
+### Son historique
+- Titres : Marchés par année / Métiers / Acheteurs fidèles / Groupements
+- Année en cours : en cours
+- Acheteur : {wins} marchés, le dernier le {last}
+- Groupement : {together} marchés ensemble
+- Montant médian : Montant médian de ses marchés : {amount_median} €
+- Vide groupements : Aucun marché en groupement.
+
+### Fin de page
+- Encadré : Ce que le site sait d'elle : les marchés publics de travaux qu'elle a gagnés depuis 2018, quand l'acheteur les a déclarés. Ni ses offres perdues, ni ses prix.
+- Appel : Avec vos propres données (offres perdues, prix, plan de charge), je peux construire pour vous un outil qui signale chaque matin les appels d'offres où vous êtes bien placé.
+- Bouton : atelier-platon.ai
+
+### Cas particuliers
+- Non diffusible, titre : Entreprise non diffusible
+- Non diffusible, phrase : Cette entreprise a demandé que son identité ne soit pas diffusée. Le site montre seulement ses marchés.
+- Nom inconnu : SIREN {siren}
+- SIREN inconnu : Aucune entreprise avec ce SIREN dans notre historique. Le site ne connaît que les entreprises qui ont déjà gagné un marché public de travaux depuis 2018. / lien : Chercher une entreprise
+- Acheteur sans nom : Acheteur public (SIREN {siren})

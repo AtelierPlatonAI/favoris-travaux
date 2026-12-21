@@ -198,3 +198,101 @@ Cibles tactiles de 44 px. Menu : les trois liens restent visibles, le bouton ate
 - Si `meta.json` contient `"sample": true`, un bandeau jaune, texte encre en cote, « DONNÉES D'EXEMPLE », reste affiché
   en haut de chaque page.
 - Jamais de tiret cadratin ni demi-cadratin dans un texte affiché.
+
+## Pages entreprise (ajout du 2026-12-21)
+
+Même identité, mêmes jetons, mêmes composants. Rien de nouveau dans la palette. Le site se retourne : au lieu de
+« qui est favori pour cet appel d'offres », la page répond à « où cette entreprise est-elle bien placée, et contre qui ».
+Lecteur type : le dirigeant d'une PME qui arrive de LinkedIn et tape le nom de sa boîte.
+
+### Navigation
+En-tête : Carte, Entreprises, Vérification, Méthode. Sur mobile, les quatre liens restent visibles (taille de cote,
+espacement réduit), le bouton atelier-platon.ai reste dans le pied. Partout où un nom d'entreprise s'affiche (favoris
+d'une fiche, cas de la vérification, concurrents, « devant »), il devient un lien vers sa page : couleur encre, pas de
+soulignement au repos, soulignement fin et couleur bleu au survol. Une entreprise non diffusible n'a pas de lien.
+
+### `#/entreprises` : la recherche
+```
+Où votre entreprise est-elle                    chapeau (2 phrases)
+bien placée ?   (« bien placée » souligné jaune)
+[ Nom de l'entreprise ou SIREN                                   ]   champ feuille, grand, comme l'accueil
+résultats (20 au plus) : NOM  ·  département  ·  2 412 marchés  ·  37 lots ouverts dans ses 10 premiers  →
+PREMIÈRES FAVORITES AUJOURD'HUI (cote)
+table de 12 lignes : rang, nom, département, nombre de lots où elle est première, petite barre bleue
+```
+- `firms.json` se charge à l'arrivée sur la page (pas avant), l'état de chargement est écrit.
+- Recherche côté client : texte normalisé (accents retirés, capitales, ponctuation en espaces) ; chaque mot tapé doit
+  commencer un mot du nom ; ou bien des chiffres qui commencent un SIREN (espaces ignorés). Tri par marchés gagnés.
+  `aria-live` sur le nombre de résultats. Entrée ouvre le premier résultat.
+
+### `#/entreprise/<siren>` : la page d'une entreprise
+```
+ENTREPRISE · SIREN 329 338 883 · RHÔNE (69)                                 cote, encre douce
+COLAS FRANCE                                                                 h1, voir ci-dessous
+chapeau : « 2 412 marchés publics de travaux gagnés depuis 2018, dont 610 ces deux dernières années.
+Parmi les 10 favoris de 37 lots ouverts aujourd'hui. »  (« 37 lots ouverts » souligné jaune)
+
++----------------------------------- planche -------------------------------------+
+| NOMENCLATURE                          |                                          |
+| 69  Rhône             312  ====       |     carte de France de SES marchés       |
+| 59  Nord              120  ==         |     (même dessin que l'accueil)          |
+| .. (10 lignes, puis « + 54 autres »)  |                                          |
+|---------------------------------------------------------------------------------|
+| DESSIN Marchés gagnés par département | MARCHÉS 2 412 | DÉPARTEMENTS 64 | PREMIER 2018 | DERNIER 30 nov. 2026 |
++---------------------------------------------------------------------------------+
+
+Ses meilleures chances en ce moment                                          titre de section
+Les 10 lots ouverts où elle est le mieux placée, sur 128 où elle figure dans notre liste.
+[ fiche chance ] x 5, puis « Voir les 5 autres »
+
+Ses principaux concurrents                                                   titre de section
+phrase d'explication
+[ carte ] [ carte ]      grille de 2 colonnes, 1 sur mobile, 6 cartes au plus
+[ carte ] [ carte ]
+
+Son historique                                                               titre de section
+MARCHÉS PAR ANNÉE : 9 barres verticales fines (2018 à l'année en cours), valeur au-dessus, année en cote dessous
+MÉTIERS | ACHETEURS FIDÈLES | GROUPEMENTS    trois colonnes (une sur mobile), petites tables à filets
+Montant médian de ses marchés : 85 000 €
+
+encadré feuille : ce que le site sait d'elle (limites) + bouton encre atelier-platon.ai
+```
+- **Titre** : ici, et seulement ici, le nom de l'entreprise est le titre de la page. Il arrive en capitales : on le
+  garde tel quel, Bricolage 650, `clamp(1.9rem, 3.4vw, 2.75rem)`, interligne 1.05, interlettrage 0.005em,
+  `text-wrap: balance`. Pas la taille du titre d'accueil : des capitales en 5rem ont déjà été refusées.
+- **La planche** est le dessin de la page, et l'élément dont on se souvient : l'empreinte de l'entreprise sur la carte
+  de France. Même composant et même géométrie que l'accueil. Remplissage par nombre de marchés gagnés, 5 classes de
+  la rampe de l'accueil (plus il y a de marchés, plus c'est clair), aucun marché : contour seul. Survol : nom et
+  nombre de marchés ; pas de clic. La nomenclature (10 premiers départements, petite barre) est la version lisible
+  au clavier et au lecteur d'écran.
+- **Fiche chance** (feuille, filet 1 px, rayon 3 px) :
+  ```
+  | NORD (59) · LOT 02 · DATE LIMITE 12 JANV.                         2e FAVORI |  cote ; date à moins de 3 jours : pastille jaune
+  | Remplacement de la toiture du groupe scolaire  (lien vers #/ao/<id>)   21 %  |  graisse 600 ; pourcentage graisse 650
+  | Couverture bac acier · VILLE DE X                                     [====] |  encre douce ; barre de l'accueil, même échelle
+  |------------------------------------------------------------------------------|
+  | CE QUI LA PLACE ICI   [=========== |====== |== ]                            |  barre segmentée 8 px
+  | ■ Intitulés proches   3 marchés aux intitulés proches dans le département     |
+  |   Déjà gagné : « Réfection de la couverture de l'école » (2025)              |  Newsreader italique
+  | ■ Acheteur            4 marchés chez cet acheteur, le dernier en 2025         |
+  | Devant : EIFFAGE ROUTE NORD EST, 24 %                                        |  encre douce, nom en lien
+  ```
+  La barre segmentée montre `drivers` : un segment par famille, longueur = part, 2 px de feuille entre deux segments.
+  Couleurs fixes pour toute la page, prises dans la rampe de la carte : `text` bleu `#10428E`, `buyer` `#2C5AA6`,
+  `local` `#5681C4`, `profile` `#8CACDE`. Chaque ligne de raison commence par un carré de 10 px de la couleur de sa
+  famille et suit l'ordre de la barre. Le mot de la famille en graisse 600, la phrase en encre douce. Pas de raison
+  inventée : une famille sans phrase possible (faits nuls) garde son segment mais pas de ligne. Sans `drivers`, pas de
+  barre, les raisons s'affichent dans l'ordre texte, acheteur, local, profil.
+- **Carte de concurrent** (feuille, filet 1 px) : « CONCURRENT 1 » en cote, le nom (lien, graisse 600), à droite
+  « Terrain commun » en cote et le pourcentage, dessous une barre fine (même composant, échelle : le plus fort
+  concurrent de la page = barre pleine). Puis 2 à 3 lignes d'encre douce (acheteurs communs, métiers communs,
+  « devant elle sur 3 lots ouverts ») et l'exemple en Newsreader italique. Hauteurs égales dans une rangée.
+- **Années** : barres bleu sur papier, largeur 18 à 28 px, coins de 2 px en haut, l'année en cours en bleu pâle avec
+  « en cours » en cote. **Tables** : comme la nomenclature, nombre à droite en chiffres tabulaires ; métiers avec une
+  petite barre de part.
+- Entreprise non diffusible : titre « Entreprise non diffusible », la phrase de COPY.md sous le chapeau, le reste
+  identique. SIREN inconnu : page d'erreur écrite, lien vers la recherche.
+- Animation : aucune, sauf l'apparition des barres de la fiche chance (0.4 s, une fois), rien si
+  `prefers-reduced-motion`.
+- Mobile 360 px : la carte puis la nomenclature, fiche chance en une colonne (pourcentage sous le titre), cartes de
+  concurrents empilées, années défilables à l'horizontale si besoin.

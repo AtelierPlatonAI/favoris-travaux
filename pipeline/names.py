@@ -67,6 +67,11 @@ def _lookup(siren: str) -> str | None:
     return None
 
 
+def is_hidden(name: str) -> bool:
+    """True when SIRENE does not diffuse the identity of the firm: its name must never be shown."""
+    return "NON-DIFFUSIBLE" in (name or "").upper()
+
+
 def clean(name: str) -> str:
     """Display form. The API appends the acronym and the trade names in brackets, often a repeat of the name:
     "ERI (ERI)" becomes "ERI". One short bracket is kept when it adds something and the name itself is short."""

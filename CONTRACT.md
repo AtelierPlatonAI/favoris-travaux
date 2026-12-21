@@ -131,3 +131,119 @@ Development fixtures carry `"sample": true` in `meta.json`; real pipeline output
 - `rank`: 1-based position of the real winner in the model's list, null when the winner was not in the candidate list.
   The winner is "found" when `rank` is 1 to 5. `favorites` holds the 5 first firms.
 - Cases are sorted by `awarded` descending.
+
+## Firm pages (added 2026-12-21)
+
+The site turned around: one page per firm of the history (51,483 SIREN), with the open lots where it is best placed
+and why, its main competitors and why, and its history. Route `#/entreprise/<siren>`, search page `#/entreprises`.
+
+### Who gets a file
+
+Every SIREN of the `firm` column of `works.parquet` (contracts known before the run day). Co-contractors that never
+won as main contractor get no file. A firm whose SIRENE name is not diffusible (the names cache holds
+`[NON-DIFFUSIBLE]`, test with `names.is_hidden`) gets a file with `"hidden": true` and `"name": ""`, is left out of
+`firms.json` and of every competitor list; elsewhere (favorites, `ahead`) the site shows "Entreprise non diffusible".
+Individual entrepreneurs are shown like any firm (decision of 2026-12-21).
+
+### Definitions
+
+- History window for competitors: contracts of the last 36 months before the run day (`date >= today - 1096 days`),
+  among those public before the run day, as everywhere in `live`.
+- Cell = (department, 4-digit CPV). Trade labels come from `pipeline.cpv.trade_label`.
+- Main department of a firm: the one with the most wins in the window, else over the whole history.
+- Driver families (SHAP of the pair, `model.predict(X, pred_contrib=True)`, raw contributions, not relative):
+  - `text`: knn_w knn_max knn_cnt rk_knn bsim_emb bsim_tfidf knr_w knr_max knr_cnt rk_knr
+  - `buyer`: bw_n bw_days bw_share bwt_n bwt_days rk_bw
+  - `local`: dt_n dt_days dt_nrec rk_dt d_n d_nrec rk_d f_dept_share r_n rt_n rt_nrec
+  - `profile`: f_n f_days f_n12 f_nbuyers ft_n f_trade_share
+  - b_n b_nfirms b_conc n_cand c pc describe the tender, not the firm: left out.
+  Sum the contributions per family, keep the positive sums, share = sum / total of the positive sums, rounded to
+  0.01, drop shares under 0.05, sort by share descending. `drivers` may be empty.
+- Competitor strength of B for firm A, over the window: a_X(cell) and u_X(buyer) are the wins of X in a cell and with a
+  buyer. strength = (sum over cells of min(a_A, a_B) + sum over buyers of min(u_A, u_B)) / (2 * wins of A in the
+  window), in 0..1. Candidates B: for each cell and each buyer of A, the 30 firms with the most wins there in the
+  window. Keep B when strength >= 0.05 and at least 2 shared wins (cells and buyers counted together), A itself and
+  hidden firms excluded. Sort by strength, then by B's wins in the window. At most 6.
+
+### JSON read by the site (`site/public/data/`, next to the files above)
+
+`firms.json` (search index, compact rows, sorted by `wins` descending)
+```json
+{"generated_at": "2026-12-21T04:10:00Z", "fields": ["siren", "name", "dept", "wins", "top10", "top1"],
+ "rows": [["329338883", "COLAS FRANCE", "69", 2412, 37, 31]]}
+```
+- `name`: display name (`names.clean`), "" when unknown (still searchable by SIREN). Hidden firms are absent.
+- `dept`: main department code, "" when unknown. `wins`: wins in the whole history.
+- `top10`, `top1`: open lots where the firm is ranked 1 to 10, ranked 1.
+
+`firm/<siren>.json`
+```json
+{"siren": "329338883", "name": "COLAS FRANCE", "hidden": false,
+ "generated_at": "2026-12-21T04:10:00Z", "history_until": "2026-12-05",
+ "profile": {
+   "wins": 2412, "wins_24m": 610, "first": "2018-01-12", "last": "2026-11-30", "main_dept": "69",
+   "years": [{"year": 2018, "wins": 120}],
+   "depts": [{"code": "59", "wins": 312}],
+   "trades": [{"cpv4": "4523", "label": "Voirie, réseaux et canalisations", "wins": 900, "share": 0.37}],
+   "buyers": [{"siren": "215900350", "name": "COMMUNE DE LILLE", "wins": 40, "last": "2026-10-01"}],
+   "partners": [{"siren": "552100554", "name": "EIFFAGE ROUTE", "together": 5}],
+   "amount_median": 85000},
+ "open": {
+   "candidate": 128, "top10": 37, "top1": 31,
+   "lots": [
+     {"tender": "26-122107", "lot": 1, "title": "Remplacement de la toiture du groupe scolaire",
+      "lot_title": "Couverture bac acier", "buyer": "VILLE DE X", "dept": "44",
+      "published": "2026-12-17", "deadline": "2027-01-29T12:00:00+00:00",
+      "p": 0.21, "rank": 2, "candidates": 266,
+      "ahead": [{"siren": "552100554", "name": "EIFFAGE ROUTE", "p": 0.24}],
+      "drivers": [{"family": "text", "share": 0.62}, {"family": "buyer", "share": 0.25}],
+      "facts": {"buyer_wins": 4, "buyer_last_year": 2025, "dept_trade_wins": 12, "region_trade_wins": 40,
+                "similar_wins": 3, "trade_share": 0.37, "total_wins": 2412},
+      "evidence": [{"title": "Réfection de la couverture de l'école", "year": 2025, "same_buyer": true}]}
+   ]},
+ "competitors": [
+   {"siren": "552100554", "name": "EIFFAGE ROUTE", "strength": 0.42, "wins_36m": 380,
+    "shared_buyers": 8,
+    "buyers": [{"siren": "215900350", "name": "COMMUNE DE LILLE", "you": 3, "them": 5}],
+    "markets": [{"dept": "59", "cpv4": "4523", "label": "Voirie, réseaux et canalisations", "you": 25, "them": 40}],
+    "ahead_open": 3,
+    "example": {"title": "Réfection de la rue Nationale", "year": 2026, "buyer": "COMMUNE DE LILLE"}}
+ ]}
+```
+- Hidden firm: `name` is "" and `hidden` is true; everything else is filled as usual.
+- `profile.years`: every year from 2018 to the run year, zeros included. `depts`: every department with a win, wins
+  descending. `trades`: at most 6, wins descending, `share` = wins / profile wins, rounded to 0.01. `buyers`: at most 8,
+  by wins in the window descending, then whole-history wins; `last` = date of the last win there. `partners`: at most 5
+  co-contractors, both directions (`firm2`, `firm3` of its contracts, and contracts where it is `firm2`/`firm3`),
+  hidden firms excluded. `amount_median`: median `amount` of its contracts with an amount over 0, rounded to the
+  thousand, null when fewer than 3. `wins_24m`: wins in the last 730 days. `main_dept`: "" when unknown.
+- Buyer names: names cache (SIRENE name, `names.clean`), else the name of `buyers.parquet`, else "".
+- `open.candidate`: open lots where the firm is in the candidate list; `top10`, `top1`: ranked 1 to 10, ranked 1.
+  `open.lots`: at most 10, the firm's best `p` first; `rank` is its 1-based rank in the lot, `candidates` the size of
+  the lot's candidate list; `ahead`: the firms ranked just above it, at most 2, nearest first (empty when rank 1), with
+  `name` "" for a hidden firm. `facts`: integers or null, as `reasons` of the favorites (null when absent or zero),
+  plus `region_trade_wins` (`rt_n`) and `trade_share` (`f_trade_share`, a 0..1 number rounded to 0.01, or null).
+  `evidence`: same as for the favorites, at most 2. `drivers`: see Definitions.
+- `competitors`: at most 6, see Definitions. `wins_36m`: B's wins in the window. `buyers`: at most 2 shared buyers by
+  min(you, them) descending; `markets`: at most 2 shared cells, same order; `you`/`them` are wins in the window.
+  `ahead_open`: open lots where B is ranked above A, both in their top 10. `example`: B's latest win in the window
+  with one of the shared buyers (null when none). Empty list when A has fewer than 3 wins in the window.
+- Files are compact JSON. Total size of `firm/` must stay under 300 MB.
+
+### Pipeline
+
+`pipeline/firms.py`, called by `pipeline.live.run` after the names step:
+```python
+def build_firm_files(eng, T: pd.DataFrame, P: pd.DataFrame, lots: pd.DataFrame, resolved: dict,
+                     buyer_names: dict, today: datetime.date, out: Path) -> dict
+    # T, P as returned by score_lots (P sorted by tid then score, with p and rank); lots as load_open_lots.
+    # resolved: SIREN -> raw cached name (hidden test on it, display with names.clean).
+    # buyer_names: buyer SIREN -> display name.
+    # Writes out/firms.json and out/firm/<siren>.json; returns stats {"firms", "firm_bytes", "lots_shown", "seconds"}.
+```
+- `out` is the temporary directory of `write_outputs`, so the firm files are swapped in with the rest; `check` validates
+  them too (keys, types, every `open.lots[].tender` exists in `tenders.json`).
+- Names budget of a run (`--max-name-requests`, default 4,000): favorites of the open tenders first, then the cases of
+  the scoreboard, then every firm of the history by wins descending, then the buyers shown in the profiles.
+- Budget of the firm step on the developer machine: under 4 minutes with LightGBM `num_threads=4`, under 4 GB of extra
+  memory. SHAP is computed only for the pairs written in `open.lots`.
