@@ -15,4 +15,6 @@ export default defineConfig({
     },
   ],
   build: { target: 'es2020', assetsInlineLimit: 0 },
+  // public/data holds about 51,000 files: watching them exhausts inotify.
+  server: { watch: { ignored: ['**/public/data/**'] } },
 });

@@ -9,6 +9,8 @@ import { Home } from './home/Home';
 import { TenderPage } from './tender/TenderPage';
 import { Verification } from './verification/Verification';
 import { Method } from './method/Method';
+import { FirmSearch } from './firms/FirmSearch';
+import { FirmPage } from './firms/FirmPage';
 
 export function App() {
   const route = useRoute();
@@ -19,6 +21,7 @@ export function App() {
     const titles: Record<string, string> = {
       verification: `On vérifie | ${SITE_NAME}`,
       method: `Méthode | ${SITE_NAME}`,
+      firms: `Entreprises | ${SITE_NAME}`,
       notfound: `Page introuvable | ${SITE_NAME}`,
     };
     if (route.name in titles) document.title = titles[route.name];
@@ -28,12 +31,15 @@ export function App() {
   // A new page starts at the top, except the department list, which scrolls itself.
   useEffect(() => {
     if (route.name !== 'home' || !route.dept) window.scrollTo(0, 0);
-  }, [route.name]);
+    // A link from one firm (or tender) to another changes the page too.
+  }, [route.name, route.name === 'firm' ? route.siren : route.name === 'tender' ? route.id : '']);
 
   let page;
   if (meta.status === 'error') page = <LoadError what="meta" error={meta.error} />;
   else if (route.name === 'home') page = <Home meta={m} dept={route.dept} />;
   else if (route.name === 'tender') page = <TenderPage id={route.id} meta={m} />;
+  else if (route.name === 'firms') page = <FirmSearch meta={m} />;
+  else if (route.name === 'firm') page = <FirmPage key={route.siren} siren={route.siren} meta={m} />;
   else if (route.name === 'verification') page = <Verification />;
   else if (route.name === 'method') page = <Method meta={m} />;
   else

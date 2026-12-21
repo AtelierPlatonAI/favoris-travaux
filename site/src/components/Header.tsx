@@ -16,8 +16,9 @@ export function BrandMark({ className = 'brand-mark' }: { className?: string }) 
 }
 
 export function Header({ route, sample }: { route: Route; sample: boolean }) {
-  const current = route.name === 'home' || route.name === 'tender' ? 'map' : route.name;
-  const link = (key: 'map' | 'verification' | 'method', to: string, label: string) => (
+  const current =
+    route.name === 'home' || route.name === 'tender' ? 'map' : route.name === 'firm' || route.name === 'firms' ? 'firms' : route.name;
+  const link = (key: 'map' | 'firms' | 'verification' | 'method', to: string, label: string) => (
     <a href={to} className="nav-link" aria-current={current === key ? 'page' : undefined}>
       {label}
     </a>
@@ -47,6 +48,7 @@ export function Header({ route, sample }: { route: Route; sample: boolean }) {
           </a>
           <nav aria-label="Navigation principale" className="nav">
             {link('map', href.home, copy.nav.map)}
+            {link('firms', href.firms, copy.nav.firms)}
             {link('verification', href.verification, copy.nav.verification)}
             {link('method', href.method, copy.nav.method)}
             <a href={ATELIER_URL} className="btn btn-small">

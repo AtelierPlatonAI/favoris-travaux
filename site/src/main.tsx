@@ -9,6 +9,7 @@ import './styles/home.css';
 import './styles/panel.css';
 import './styles/verification.css';
 import './styles/method.css';
+import './styles/firm.css';
 import { App } from './App';
 
 createRoot(document.getElementById('root')!).render(

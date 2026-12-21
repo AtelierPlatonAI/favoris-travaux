@@ -67,7 +67,16 @@ interface Props {
   counts: Record<string, number>;
   bounds: number[];
   selected: string | null;
+  // false on the firm pages: the map is a drawing, doubled by the nomenclature; no link, no tab stop.
+  linked?: boolean;
+  // Second line of the tooltip, from the count of the department.
+  describe?: (n: number) => string;
+  // A department lit from outside (hover on the nomenclature).
+  lit?: string | null;
 }
+
+const describeTenders = (n: number) =>
+  n ? `${int(n)} ${plural(n, "appel d'offres ouvert", "appels d'offres ouverts")}` : "Aucun appel d'offres ouvert";
 
 interface Tip {
   code: string;
@@ -75,7 +84,7 @@ interface Tip {
   y: number;
 }
 
-export function FranceMap({ counts, bounds, selected }: Props) {
+export function FranceMap({ counts, bounds, selected, linked = true, describe = describeTenders, lit = null }: Props) {
   const [tip, setTip] = useState<Tip | null>(null);
   const wrap = useRef<HTMLDivElement>(null);
   const svg = useRef<SVGSVGElement>(null);
@@ -107,10 +116,16 @@ export function FranceMap({ counts, bounds, selected }: Props) {
     setTip({ code, x, y });
   };
 
-  const hot = tip?.code ?? null;
+  const hot = tip?.code ?? lit;
 
   const region = (s: Shape, key: string) => {
     const n = counts[s.code] ?? 0;
+    if (!linked)
+      return (
+        <g key={key} className="dept dept-static" onMouseMove={(e) => place(s.code, e)} onMouseLeave={() => setTip(null)}>
+          <path d={s.d} style={{ fill: fill(s.code) }} className={n ? undefined : 'zero'} />
+        </g>
+      );
     const label = `${s.name} (${s.code}), ${n ? `${int(n)} ${plural(n, "appel d'offres ouvert", "appels d'offres ouverts")}` : "aucun appel d'offres ouvert"}`;
     return (
       <a
@@ -158,8 +173,9 @@ export function FranceMap({ counts, bounds, selected }: Props) {
         ref={svg}
         viewBox={view}
         className="map-svg"
-        role="group"
-        aria-label="Carte des départements. Chaque département est un lien vers sa liste d'appels d'offres."
+        {...(linked
+          ? { role: 'group', 'aria-label': "Carte des départements. Chaque département est un lien vers sa liste d'appels d'offres." }
+          : { 'aria-hidden': true })}
       >
         <g className="metro">
           {MAP.shapes.map((s) => region(s, s.code))}
@@ -203,9 +219,7 @@ export function FranceMap({ counts, bounds, selected }: Props) {
           <strong>
             {MAP_NAMES[tip.code]} <span className="num">{tip.code}</span>
           </strong>
-          <span>
-            {tipN ? `${int(tipN)} ${plural(tipN, "appel d'offres ouvert", "appels d'offres ouverts")}` : "Aucun appel d'offres ouvert"}
-          </span>
+          <span>{describe(tipN)}</span>
         </div>
       )}
     </div>

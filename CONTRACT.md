@@ -139,11 +139,15 @@ and why, its main competitors and why, and its history. Route `#/entreprise/<sir
 
 ### Who gets a file
 
-Every SIREN of the `firm` column of `works.parquet` (contracts known before the run day). Co-contractors that never
-won as main contractor get no file. A firm whose SIRENE name is not diffusible (the names cache holds
-`[NON-DIFFUSIBLE]`, test with `names.is_hidden`) gets a file with `"hidden": true` and `"name": ""`, is left out of
-`firms.json` and of every competitor list; elsewhere (favorites, `ahead`) the site shows "Entreprise non diffusible".
-Individual entrepreneurs are shown like any firm (decision of 2026-12-21).
+Every SIREN of the `firm` column of `works.parquet` (contracts known before the run day), except (decision of
+2026-12-21) the excluded firms:
+- not diffusible: the names cache holds `[NON-DIFFUSIBLE]` (test with `names.is_hidden`);
+- not a real SIREN: `pipeline.firms.valid_siren` is false (000000000, wrong Luhn key; La Poste 356000000 is valid).
+An excluded firm has no file, is absent from `firms.json`, from every competitor list and every partner list. Where it
+still appears (favorites of `dept/`, `ahead`), the site shows it without a link: "Entreprise non diffusible" for a
+hidden one (`name` "" in `ahead`, `[NON-DIFFUSIBLE]` in `dept/`), its name or "SIREN <siren>" otherwise. The site
+applies the same SIREN test before making a link. `hidden` is kept in the files and is always false.
+Co-contractors that never won as main contractor get no file. Individual entrepreneurs are shown like any firm.
 
 ### Definitions
 
@@ -213,15 +217,16 @@ Individual entrepreneurs are shown like any firm (decision of 2026-12-21).
 - Hidden firm: `name` is "" and `hidden` is true; everything else is filled as usual.
 - `profile.years`: every year from 2018 to the run year, zeros included. `depts`: every department with a win, wins
   descending. `trades`: at most 6, wins descending, `share` = wins / profile wins, rounded to 0.01. `buyers`: at most 8,
-  by wins in the window descending, then whole-history wins; `last` = date of the last win there. `partners`: at most 5
+  by whole-history wins descending, then the most recent; `last` = date of the last win there. `partners`: at most 5
   co-contractors, both directions (`firm2`, `firm3` of its contracts, and contracts where it is `firm2`/`firm3`),
-  hidden firms excluded. `amount_median`: median `amount` of its contracts with an amount over 0, rounded to the
+  only firms that have a page, hidden firms excluded. `amount_median`: median `amount` of its contracts with an amount over 0, rounded to the
   thousand, null when fewer than 3. `wins_24m`: wins in the last 730 days. `main_dept`: "" when unknown.
 - Buyer names: names cache (SIRENE name, `names.clean`), else the name of `buyers.parquet`, else "".
 - `open.candidate`: open lots where the firm is in the candidate list; `top10`, `top1`: ranked 1 to 10, ranked 1.
-  `open.lots`: at most 10, the firm's best `p` first; `rank` is its 1-based rank in the lot, `candidates` the size of
+  `open.lots`: at most 10, the firm's best `p` first, among the lots where it ranks 50 or better
+  (`MAX_SHOWN_RANK`: without it `firm/` weighs 420 MB, the extra lots are at p < 0.005); `rank` is its 1-based rank in the lot, `candidates` the size of
   the lot's candidate list; `ahead`: the firms ranked just above it, at most 2, nearest first (empty when rank 1), with
-  `name` "" for a hidden firm. `facts`: integers or null, as `reasons` of the favorites (null when absent or zero),
+  `name` "" for a hidden firm and "SIREN <siren>" for an unknown name, as the favorites. `facts`: integers or null, as `reasons` of the favorites (null when absent or zero),
   plus `region_trade_wins` (`rt_n`) and `trade_share` (`f_trade_share`, a 0..1 number rounded to 0.01, or null).
   `evidence`: same as for the favorites, at most 2. `drivers`: see Definitions.
 - `competitors`: at most 6, see Definitions. `wins_36m`: B's wins in the window. `buyers`: at most 2 shared buyers by

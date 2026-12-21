@@ -112,6 +112,8 @@ Données publiques : BOAMP et données essentielles de la commande publique. Un 
 - Devant elle : Devant : {name}, {p} %
 - Repli : Voir les {n} autres / Replier
 - Vide : Aucun appel d'offres ouvert aujourd'hui ne la place dans notre liste. La liste change chaque nuit.
+- Vide mais candidate (lots tous au-delà de la 50e place) : Elle figure dans notre liste pour {candidate} lots ouverts, mais au-delà de la 50e place partout. La liste change chaque nuit.
+- Lot clos depuis le dernier calcul : affiché en fin de liste, avec sa date en encre douce.
 
 ### Ses principaux concurrents
 - Sous-titre : Les entreprises qui gagnent sur le même terrain qu'elle depuis 3 ans : chez les mêmes acheteurs, dans les mêmes métiers et les mêmes départements.
@@ -142,3 +144,6 @@ Données publiques : BOAMP et données essentielles de la commande publique. Un 
 - Nom inconnu : SIREN {siren}
 - SIREN inconnu : Aucune entreprise avec ce SIREN dans notre historique. Le site ne connaît que les entreprises qui ont déjà gagné un marché public de travaux depuis 2018. / lien : Chercher une entreprise
 - Acheteur sans nom : Acheteur public (SIREN {siren})
+- Département inconnu (aucun marché avec un département dans les données) : Les données ne précisent pas le département de ses marchés.
+- Liste vide dans l'historique : Aucun
+- Intitulé manquant : Appel d'offres sans intitulé

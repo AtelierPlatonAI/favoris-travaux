@@ -32,10 +32,14 @@ TOP_SHOWN = 5          # favorites shown on the site
 TOP_ARCHIVED = 10      # ranks kept in the predictions archive
 N_EVIDENCE = 2
 EVIDENCE_TITLE_MAX = 160
+FIRM_BYTES_LIMIT = 300_000_000  # CONTRACT.md: total size of firm/
 EVIDENCE_POOL = 8      # nearest contracts looked at before removing repeated titles
 DEFAULT_NAME_REQUESTS = 4000
 MAX_NOTICES_AGE = 3   # days: older saved notices are not used when BOAMP does not answer
 SUM_TOLERANCE = 2e-4   # `confidence` is the sum of five `p` rounded to 4 decimals
+FIRM_FAMILIES = {"text", "buyer", "local", "profile"}
+FIRM_FACT_KEYS = {"buyer_wins", "buyer_last_year", "dept_trade_wins", "region_trade_wins", "similar_wins",
+                  "trade_share", "total_wins"}
 
 STEPS: dict[str, float] = {}
 
@@ -149,8 +153,10 @@ def _lot_display(title, n: int) -> str:
 
 
 def _clean_title(title) -> str:
-    """Contract title for display: HTML tags and entities left in the source data removed, spaces collapsed."""
-    return " ".join(html.unescape(re.sub(r"<[^>]*>", " ", str(title))).split())
+    """Contract title for display: HTML tags and entities left in the source data removed, literal "\\n" and long
+    dashes of the source data replaced, spaces collapsed."""
+    text = html.unescape(re.sub(r"<[^>]*>", " ", str(title))).replace("\\n", " ")
+    return " ".join(re.sub(r"[\u2013\u2014]", "-", text).split())
 
 
 def build_evidence(eng, favs: pd.DataFrame, T: pd.DataFrame, today: datetime.date) -> dict:
@@ -162,7 +168,7 @@ def build_evidence(eng, favs: pd.DataFrame, T: pd.DataFrame, today: datetime.dat
     import torch
 
     df = eng.df
-    hist = np.flatnonzero((df["date"] < pd.Timestamp(today)).values)
+    hist = np.flatnonzero((df["known"] < pd.Timestamp(today)).values)  # public before the run day, as the model
     h_f, h_r = df["f"].values[hist], df["r"].values[hist]
     h_b, h_tid, h_year = df["b"].values[hist], df["title_id"].values[hist], df["date"].dt.year.values[hist]
     by_firm = pd.Series(np.arange(len(hist))).groupby(h_f).indices
@@ -221,6 +227,18 @@ def display_name(resolved: dict, siren: str) -> str:
     return names.clean(resolved.get(siren) or "") or f"SIREN {siren}"
 
 
+def build_buyer_names(resolved: dict, table: pd.DataFrame) -> dict:
+    """Buyer SIREN to display name: the name of the names cache, else the most frequent name of the buyers table."""
+    best = table.sort_values(["n", "name"], ascending=[False, True]).drop_duplicates("siren")
+    out = dict(zip(best["siren"], best["name"]))
+    for siren, raw in resolved.items():
+        if names.is_hidden(raw):
+            out[siren] = ""
+        elif names.clean(raw):
+            out[siren] = names.clean(raw)
+    return out
+
+
 def frequency_order(series: pd.Series) -> list:
     return series.value_counts().index.tolist()
 
@@ -260,7 +278,7 @@ def build_tenders(lots: pd.DataFrame, top: pd.DataFrame, evidence: dict, resolve
             conf = round(min(1.0, sum(f["p"] for f in favs)), 4)
             lot_list.append({"n": int(r.lot_n), "title": _lot_display(r.lot_title, int(r.lot_n)), "cpv": r.cpv, "confidence": conf,
                              "favorites": favs})
-        tenders.append({"id": idweb, "dept": first["dept"], "title": first["title"], "buyer": first["buyer_name"],
+        tenders.append({"id": idweb, "dept": first["dept"], "title": _clean_title(first["title"]), "buyer": first["buyer_name"],
                         "buyer_siren": first["buyer_siren"], "published": first["published"],
                         "deadline": first["deadline"], "url": first["url"], "procedure": first["procedure"],
                         "trades": [str(t) for t in first["trades"]],
@@ -321,8 +339,11 @@ def dump(obj, path: Path) -> int:
     return len(text.encode("utf-8"))
 
 
-def write_outputs(out: Path, meta: dict, tenders: list, scoreboard: dict) -> int:
-    """Write everything in a temporary directory next to `out`, then swap it in. Returns the total size in bytes."""
+def write_outputs(out: Path, meta: dict, tenders: list, scoreboard: dict, extra=None) -> int:
+    """Write everything in a temporary directory next to `out`, then swap it in. Returns the total size in bytes.
+
+    `extra(tmp) -> int`, when given, writes more files in the temporary directory (the firm pages) before the check
+    and returns their size in bytes."""
     out = Path(out)
     out.parent.mkdir(parents=True, exist_ok=True)
     tmp = Path(tempfile.mkdtemp(prefix=out.name + ".tmp-", dir=out.parent))
@@ -335,6 +356,8 @@ def write_outputs(out: Path, meta: dict, tenders: list, scoreboard: dict) -> int
             size += dump({"code": d["code"], "name": d["name"],
                           "tenders": [t for t in tenders if t["dept"] == d["code"]]}, tmp / "dept" / f"{d['code']}.json")
         size += dump(scoreboard, tmp / "scoreboard.json")
+        if extra is not None:
+            size += extra(tmp)
         check(tmp)
         old = None
         if out.exists():
@@ -375,6 +398,134 @@ def update_archive(path: Path, lots: pd.DataFrame, top: pd.DataFrame, today: dat
 
 # ---------------------------------------------------------------------------------------------------------------
 # Check against the contract
+
+def check_firms(d: Path, tender_ids: set, err) -> int:
+    """Validate firms.json and firm/<siren>.json against CONTRACT.md. Returns the number of firm files."""
+    from pipeline.firms import valid_siren
+
+    def is_int(x):
+        return isinstance(x, int) and not isinstance(x, bool)
+
+    def is_num(x):
+        return isinstance(x, (int, float)) and not isinstance(x, bool)
+
+    def is_str(x):
+        return isinstance(x, str)
+
+    def listed(obj, key, limit, keys):
+        """True when obj[key] is a list of at most `limit` dicts with the given keys and types."""
+        items = obj.get(key) if isinstance(obj, dict) else None
+        return isinstance(items, list) and len(items) <= limit and all(
+            isinstance(x, dict) and all(k in x and ok(x[k]) for k, ok in keys.items()) for x in items)
+
+    try:
+        index = json.loads((d / "firms.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        err(f"firms.json: cannot read ({exc})")
+        return 0
+    fields = ["siren", "name", "dept", "wins", "top10", "top1"]
+    rows = index.get("rows") if isinstance(index, dict) else None
+    if not isinstance(rows, list) or index.get("fields") != fields or not is_str(index.get("generated_at")):
+        err("firms.json: bad generated_at, fields or rows")
+        return 0
+    types = [is_str, is_str, is_str, is_int, is_int, is_int]
+    if not all(isinstance(r, list) and len(r) == 6 and all(ok(v) for ok, v in zip(types, r)) for r in rows):
+        err("firms.json: a row has the wrong length or types")
+    if [r[3] for r in rows if len(r) == 6] != sorted((r[3] for r in rows if len(r) == 6), reverse=True):
+        err("firms.json: rows not sorted by wins descending")
+    listed_sirens = {r[0] for r in rows if r}
+    if len(listed_sirens) != len(rows):
+        err("firms.json: duplicate siren")
+
+    seen_firm, hidden, rivals, n_files, n_bytes = set(), set(), set(), 0, 0
+    for path in sorted((d / "firm").glob("*.json")) if (d / "firm").is_dir() else []:
+        n_files += 1
+        n_bytes += path.stat().st_size
+        try:
+            doc = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            err(f"firm/{path.name}: cannot read ({exc})")
+            continue
+        where = f"firm/{path.name}"
+        prof, op = doc.get("profile"), doc.get("open")
+        if (doc.get("siren") != path.stem or not is_str(doc.get("name")) or not isinstance(doc.get("hidden"), bool)
+                or not is_str(doc.get("generated_at")) or not is_str(doc.get("history_until"))
+                or not isinstance(prof, dict) or not isinstance(op, dict)
+                or not isinstance(doc.get("competitors"), list)):
+            err(f"{where}: bad siren, name, hidden, dates, profile, open or competitors")
+            continue
+        seen_firm.add(path.stem)
+        if doc["hidden"] or not valid_siren(path.stem):
+            hidden.add(path.stem)
+            err(f"{where}: excluded firm (not diffusible or not a real SIREN) with a page")
+        for key in ("wins", "wins_24m"):
+            if not is_int(prof.get(key)):
+                err(f"{where}: profile.{key} missing or not an integer")
+        if not (is_str(prof.get("first")) and is_str(prof.get("last")) and is_str(prof.get("main_dept"))):
+            err(f"{where}: profile first, last or main_dept missing")
+        if not (prof.get("amount_median") is None or is_int(prof.get("amount_median"))):
+            err(f"{where}: profile.amount_median")
+        if not listed(prof, "years", 99, {"year": is_int, "wins": is_int}):
+            err(f"{where}: profile.years")
+        if not listed(prof, "depts", 999, {"code": is_str, "wins": is_int}):
+            err(f"{where}: profile.depts")
+        if not listed(prof, "trades", 6, {"cpv4": is_str, "label": is_str, "wins": is_int, "share": is_num}):
+            err(f"{where}: profile.trades")
+        if not listed(prof, "buyers", 8, {"siren": is_str, "name": is_str, "wins": is_int, "last": is_str}):
+            err(f"{where}: profile.buyers")
+        if not listed(prof, "partners", 5, {"siren": is_str, "name": is_str, "together": is_int}):
+            err(f"{where}: profile.partners")
+        if not all(is_int(op.get(k)) for k in ("candidate", "top10", "top1")):
+            err(f"{where}: open.candidate, top10 or top1")
+        lot_keys = {"tender": is_str, "lot": is_int, "title": is_str, "lot_title": is_str, "buyer": is_str,
+                    "dept": is_str, "published": is_str, "deadline": is_str, "p": is_num, "rank": is_int,
+                    "candidates": is_int, "ahead": lambda x: isinstance(x, list) and len(x) <= 2,
+                    "drivers": lambda x: isinstance(x, list) and all(
+                        isinstance(v, dict) and v.get("family") in FIRM_FAMILIES and is_num(v.get("share")) for v in x),
+                    "facts": lambda x: isinstance(x, dict) and set(x) == FIRM_FACT_KEYS and all(
+                        v is None or is_num(v) for v in x.values()),
+                    "evidence": lambda x: isinstance(x, list) and len(x) <= N_EVIDENCE}
+        if not listed(op, "lots", 10, lot_keys):
+            err(f"{where}: open.lots")
+        else:
+            lots_ = op["lots"]
+            if any(l["tender"] not in tender_ids for l in lots_):
+                err(f"{where}: an open lot points to a tender missing from tenders.json")
+            if [l["p"] for l in lots_] != sorted((l["p"] for l in lots_), reverse=True):
+                err(f"{where}: open.lots not sorted by p descending")
+            if any(not 0 <= l["p"] <= 1 or l["rank"] < 1 or len(l["ahead"]) > l["rank"] - 1 or l["candidates"] < l["rank"]
+                   for l in lots_):
+                err(f"{where}: open lot with p, rank, ahead or candidates out of range")
+            if any(not all(isinstance(a, dict) and is_str(a.get("siren")) and is_str(a.get("name")) and is_num(a.get("p"))
+                           for a in l["ahead"]) for l in lots_):
+                err(f"{where}: bad ahead")
+        comp_keys = {"siren": is_str, "name": is_str, "strength": is_num, "wins_36m": is_int, "shared_buyers": is_int,
+                     "buyers": lambda x: isinstance(x, list) and len(x) <= 2 and all(
+                         isinstance(b, dict) and is_str(b.get("siren")) and is_str(b.get("name")) and is_int(b.get("you"))
+                         and is_int(b.get("them")) for b in x),
+                     "markets": lambda x: isinstance(x, list) and len(x) <= 2 and all(
+                         isinstance(m, dict) and is_str(m.get("dept")) and is_str(m.get("cpv4")) and is_str(m.get("label"))
+                         and is_int(m.get("you")) and is_int(m.get("them")) for m in x),
+                     "ahead_open": is_int,
+                     "example": lambda x: x is None or (isinstance(x, dict) and is_str(x.get("title"))
+                                                        and is_int(x.get("year")) and is_str(x.get("buyer")))}
+        if not listed(doc, "competitors", 6, comp_keys):
+            err(f"{where}: competitors")
+        else:
+            strengths = [c["strength"] for c in doc["competitors"]]
+            if strengths != sorted(strengths, reverse=True):
+                err(f"{where}: competitors not sorted by strength descending")
+            rivals.update(c["siren"] for c in doc["competitors"])
+    if listed_sirens - seen_firm:
+        err(f"firms.json: {len(listed_sirens - seen_firm)} siren without a file in firm/")
+    if listed_sirens & hidden:
+        err("firms.json: lists an excluded firm")
+    if rivals - seen_firm:
+        err("firm files: a competitor has no file")
+    if n_bytes > FIRM_BYTES_LIMIT:
+        print(f"warning: firm/ weighs {n_bytes / 1e6:.0f} MB, over the {FIRM_BYTES_LIMIT / 1e6:.0f} MB of CONTRACT.md")
+    return n_files
+
 
 def check(directory: Path) -> None:
     """Validate an output directory against CONTRACT.md. Raises SystemExit with the list of problems."""
@@ -529,12 +680,13 @@ def check(directory: Path) -> None:
             if not ok:
                 err(f"scoreboard.json: bad case {c.get('id')}")
                 break
+    n_firms = check_firms(d, set(search_ids), err)
     if errors:
         shown = errors[:30]
         more = f"\n  ... and {len(errors) - 30} more" if len(errors) > 30 else ""
         raise SystemExit("check failed:\n  " + "\n  ".join(shown) + more)
     print(f"check passed: {meta['open_tenders']} tenders, {meta['open_lots']} lots, {len(dept_files)} departments, "
-          f"{len(cases)} scoreboard cases")
+          f"{len(cases)} scoreboard cases, {n_firms} firm files")
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -596,23 +748,33 @@ def run(args) -> None:
 
     cases = load_cases()
     case_sirens = pd.Series([s for c in cases for s in list(c["favorites"][:5]) + [c["winner"]]])
+    from pipeline import firms
     with step("names"):
-        resolved = resolve_names(frequency_order(shown["siren"]), frequency_order(case_sirens), data_dir,
-                                 args.max_name_requests)
+        # Order of the budget: favorites, cases of the scoreboard, every firm of the history by wins, buyers of the profiles
+        others = frequency_order(case_sirens) + firms.firm_sirens_by_wins(eng, today) + firms.shown_buyer_sirens(eng, today)
+        resolved = resolve_names(frequency_order(shown["siren"]), others, data_dir, args.max_name_requests)
+    buyer_names = build_buyer_names(resolved, stats["buyers_table"])
+    firm_stats: dict = {}
+
+    def write_firms(tmp: Path) -> int:
+        with step("firms"):
+            firm_stats.update(firms.build_firm_files(eng, T, P, lots, resolved, buyer_names, today, tmp))
+        return firm_stats["firm_bytes"]
 
     with step("write json"):
         known_buyers = set(eng.df["buyer"].unique())
         tenders = build_tenders(lots, top, evidence, resolved, known_buyers, today)
         meta = build_meta(tenders, eng, today)
         meta["notices_date"] = stats["notices_date"]  # day the notices were downloaded from BOAMP
-        size = write_outputs(Path(args.out), meta, tenders, build_scoreboard(cases, resolved))
+        size = write_outputs(Path(args.out), meta, tenders, build_scoreboard(cases, resolved), extra=write_firms)
+    STEPS["write json"] -= STEPS.get("firms", 0.0)  # the firm pages are written inside it, timed on their own
     with step("archive"):
         new_pairs, total_rows = update_archive(data_dir / "predictions.parquet", lots, top, today)
         buyers.save_table(stats["buyers_table"], data_dir / "buyers.parquet")
-    report(stats, lots, tenders, T, P, shown, size, new_pairs, total_rows, resolved)
+    report(stats, lots, tenders, T, P, shown, size, new_pairs, total_rows, resolved, firm_stats)
 
 
-def report(stats, lots, tenders, T, P, shown, size, new_pairs, total_rows, resolved) -> None:
+def report(stats, lots, tenders, T, P, shown, size, new_pairs, total_rows, resolved, firm_stats) -> None:
     all_lots = [(t, lot) for t in tenders for lot in t["lots"]]
     conf = pd.Series([lot["confidence"] for _, lot in all_lots])
     known = pd.Series([t["buyer_known"] for t, _ in all_lots])
@@ -632,6 +794,11 @@ def report(stats, lots, tenders, T, P, shown, size, new_pairs, total_rows, resol
     named = sum(1 for s in shown["siren"].unique() if resolved.get(s))
     print(f"favorite firms with a name: {named} / {shown['siren'].nunique()}")
     print(f"JSON size: {size / 1e6:.2f} MB")
+    timing = ", ".join(f"{k} {v:.0f}s" for k, v in firm_stats["timing"].items() if isinstance(v, float))
+    print(f"firm pages: {firm_stats['firms']} files (excluded: {firm_stats['hidden']} not diffusible, "
+          f"{firm_stats['invalid']} not a real SIREN), "
+          f"{firm_stats['firm_bytes'] / 1e6:.1f} MB, {firm_stats['lots_shown']} open lots shown, "
+          f"{firm_stats['seconds']:.0f}s ({timing})")
     print(f"archive: {new_pairs} new (notice, lot) pairs, {total_rows} rows")
     print("steps: " + ", ".join(f"{k} {v:.0f}s" for k, v in STEPS.items()))
 

@@ -129,20 +129,30 @@ function Worth({ meta }: { meta: Meta }) {
   );
 }
 
-function Legend({ bounds }: { bounds: number[] }) {
+export function Legend({
+  bounds,
+  label = copy.home.legend,
+  items,
+}: {
+  bounds: number[];
+  label?: string;
+  // Explicit classes (firm pages with few departments): only the classes in use.
+  items?: { label: string; k: number }[];
+}) {
   const labels = classLabels(bounds);
+  const shown = items ?? labels.map((l, k) => ({ label: l, k }));
   return (
     <div className="legend">
-      <p className="cote">{copy.home.legend}</p>
+      <p className="cote">{label}</p>
       <ul>
         <li>
           <span className="sw sw-zero" />
           <span className="cote">{copy.planche.none}</span>
         </li>
-        {labels.map((l, i) => (
-          <li key={i}>
-            <span className="sw" style={{ background: RAMP[i] }} />
-            <span className="cote">{l}</span>
+        {shown.map((c) => (
+          <li key={c.k}>
+            <span className="sw" style={{ background: RAMP[c.k] }} />
+            <span className="cote">{c.label}</span>
           </li>
         ))}
       </ul>

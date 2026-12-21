@@ -1,13 +1,15 @@
 // Screenshots of every screen, desktop (1440 px) and mobile (390 px), and a check that no request leaves the site's origin.
-// Usage: node scripts/shots.mjs <base url, e.g. http://127.0.0.1:8080/favoris-travaux/> <output dir> [prefix]
+// Usage: node scripts/shots.mjs <base url, e.g. http://127.0.0.1:8080/favoris-travaux/> <output dir> [prefix] [only]
+// `only`: comma separated screen numbers to take (e.g. "1,6,7"), all by default.
 import { chromium } from 'playwright';
-import { existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { homedir } from 'node:os';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const [base, outDir, prefix = ''] = process.argv.slice(2);
+const [base, outDir, prefix = '', only = ''] = process.argv.slice(2);
+const wanted = new Set(only.split(',').filter(Boolean));
 if (!base || !outDir) {
   console.error('usage: node scripts/shots.mjs <base url> <output dir> [prefix]');
   process.exit(1);
@@ -24,11 +26,27 @@ const bigDept = meta.departments[0].code;
 const many = index.filter((t) => t.lots >= 16).sort((a, b) => b.lots - a.lots)[0];
 const origin = new URL(base).origin;
 
+// Firm pages: the biggest firm, a hidden one, one with no open lot (and competitors), an unknown SIREN.
+const firms = JSON.parse(readFileSync(resolve(here, '../public/data/firms.json'), 'utf8')).rows;
+const bigFirm = firms[0][0];
+const firmDir = resolve(here, '../public/data/firm');
+let hiddenFirm = null;
+let noOpenFirm = null;
+for (const name of readdirSync(firmDir)) {
+  const f = JSON.parse(readFileSync(resolve(firmDir, name), 'utf8'));
+  if (f.hidden && !hiddenFirm) hiddenFirm = f.siren;
+  if (!f.hidden && f.open.lots.length === 0 && f.competitors.length > 0 && f.profile.wins >= 20 && !noOpenFirm) noOpenFirm = f.siren;
+  if (hiddenFirm && noOpenFirm) break;
+}
+// A word of the biggest firm's name, to type in the search.
+const searchWord = (firms.find((r) => r[1].split(' ').length > 1)?.[1] ?? 'TRAVAUX').split(' ')[0].toLowerCase().slice(0, 4);
+
 const browser = await chromium.launch({ executablePath });
 const foreign = new Set();
 const errors = [];
 
 async function shoot(name, viewport, mobile, run) {
+  if (wanted.size && !wanted.has(name.split('-')[0])) return null;
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: mobile ? 2 : 1, isMobile: mobile, hasTouch: mobile, locale: 'fr-FR' });
   const page = await ctx.newPage();
   page.on('request', (r) => {
@@ -72,8 +90,18 @@ for (const [vp, mobile] of [[{ width: 1440, height: 900 }, false], [{ width: 390
     await p.waitForTimeout(800);
   });
   await shoot('5-methode', vp, mobile, (p) => go(p, '#/methode'));
+  await shoot('6-entreprises', vp, mobile, async (p) => {
+    await go(p, '#/entreprises');
+    await p.locator('.firm-search input').fill(searchWord);
+    await p.waitForTimeout(300);
+  });
+  await shoot('7-entreprise-grosse', vp, mobile, (p) => go(p, `#/entreprise/${bigFirm}`));
+  if (hiddenFirm) await shoot('8-entreprise-non-diffusible', vp, mobile, (p) => go(p, `#/entreprise/${hiddenFirm}`));
+  if (noOpenFirm) await shoot('9-entreprise-sans-lot', vp, mobile, (p) => go(p, `#/entreprise/${noOpenFirm}`));
+  await shoot('10-siren-inconnu', vp, mobile, (p) => go(p, '#/entreprise/123456789'));
 }
 await browser.close();
-console.log(`shots in ${outDir}; big dept ${bigDept}; many-lots tender ${many.id} (${many.lots} lots)`);
+console.log(`shots in ${outDir}; big dept ${bigDept}; many-lots tender ${many.id} (${many.lots} lots); ` +
+  `firms: big ${bigFirm}, hidden ${hiddenFirm}, no open lot ${noOpenFirm}, search "${searchWord}"`);
 console.log(foreign.size ? `FOREIGN REQUESTS:\n${[...foreign].join('\n')}` : 'no request outside the origin');
 if (errors.length) console.log(`PAGE ERRORS:\n${errors.join('\n')}`);

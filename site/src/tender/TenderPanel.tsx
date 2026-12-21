@@ -4,6 +4,7 @@ import { day, isPast, isUrgent, lotNumber, NBSP, NNBSP, pct, time } from '../lib
 import { href } from '../lib/router';
 import type { Lot, Tender } from '../lib/types';
 import { Bar } from './Bar';
+import { FirmName } from '../components/FirmName';
 
 const LOTS_SHOWN = 3;
 
@@ -38,7 +39,7 @@ export function TenderPanel({ tender: t, full = false }: { tender: Tender; full?
 
       <div className="fiche-body">
         <h3 className="t-title" id={titleId}>
-          {full ? t.title || "Appel d'offres sans intitulé" : <a href={href.tender(t.id)}>{t.title || "Appel d'offres sans intitulé"}</a>}
+          {full ? t.title || copy.tender.untitled : <a href={href.tender(t.id)}>{t.title || copy.tender.untitled}</a>}
         </h3>
         <p className="t-meta">
           {t.procedure && <span>{t.procedure}</span>}
@@ -118,7 +119,7 @@ function LotRow({ lot, single, open: startOpen }: { lot: Lot; single: boolean; o
                 return (
                   <li key={f.siren || i} className="fav">
                     <span className="cote fav-rank">{i + 1}</span>
-                    <span className="fav-name">{f.name}</span>
+                    <FirmName siren={f.siren} name={f.name} className="fav-name" />
                     <span className="fav-p num">
                       {pct(f.p)}
                       {NNBSP}%

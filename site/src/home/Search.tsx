@@ -61,7 +61,7 @@ export function Search() {
               {hits.slice(0, MAX_SHOWN).map(({ t }) => (
                 <li key={t.id}>
                   <a href={href.tender(t.id)}>
-                    <span className="sr-title">{t.title || "Appel d'offres sans intitulé"}</span>
+                    <span className="sr-title">{t.title || copy.tender.untitled}</span>
                     <span className="sr-meta">
                       <span className="num">{t.dept}</span> {t.buyer}
                     </span>

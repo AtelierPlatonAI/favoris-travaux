@@ -5,6 +5,8 @@ const WHAT: Record<string, string> = {
   index: "La liste des appels d'offres",
   dept: "Les appels d'offres de ce département",
   scoreboard: 'Les cas de vérification',
+  firms: 'Les noms des entreprises',
+  firm: "Les chiffres de l'entreprise",
 };
 
 // Written error, never a blank page.

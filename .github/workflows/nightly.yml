@@ -46,6 +46,10 @@ jobs:
           done
       - name: Favorites for the open tenders
         run: python -m pipeline.live --data-dir data --out site/public/data
+      - name: Save the names cache, even when the run failed
+        if: always()
+        run: |
+          if [ -s data/names.json ]; then gh release upload data data/names.json --clobber; fi
       - name: Refuse sample or empty data
         run: |
           python - <<'PY'
@@ -58,7 +62,7 @@ jobs:
         # site-data.tar.gz lets the "site" workflow redeploy a visual change without computing anything
         run: |
           tar -czf data/site-data.tar.gz -C site/public data
-          gh release upload data data/names.json data/predictions.parquet data/buyers.parquet \
+          gh release upload data data/predictions.parquet data/buyers.parquet \
             data/notices.jsonl.gz data/notices_date.txt data/site-data.tar.gz --clobber
       - uses: actions/setup-node@v7
         with:

@@ -66,3 +66,24 @@ export const fold = (s: string): string =>
     .replace(/['’]/g, ' ');
 
 export const lotNumber = (n: number): string => String(n).padStart(2, '0');
+
+// "329338883" -> "329 338 883", with no-break spaces.
+export const sirenLabel = (s: string): string => (/^\d{9}$/.test(s) ? s.replace(/(\d{3})(\d{3})(\d{3})/, `$1${NBSP}$2${NBSP}$3`) : s);
+
+// Search key of a firm name: no accents, capitals, punctuation as spaces, single spaces.
+export const nameKey = (s: string): string =>
+  s
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toUpperCase()
+    .replace(/Œ/g, 'OE')
+    .replace(/Æ/g, 'AE')
+    .replace(/[^A-Z0-9]+/g, ' ')
+    .trim();
+
+// "Rhône (69)", or the code alone when the name is unknown.
+export const deptLabel = (code: string, name: string | undefined): string =>
+  code ? (name ? `${name} (${code})` : code) : '';
+
+const euroFmt = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 });
+export const euros = (n: number): string => `${euroFmt.format(n)}${NBSP}€`;
