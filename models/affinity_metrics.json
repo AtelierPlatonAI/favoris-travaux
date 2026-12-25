@@ -1,0 +1,74 @@
+{
+ "val": {
+  "trade_auc": 0.8827,
+  "trade_calibration": [
+   {
+    "bin": "(0.0, 0.1]",
+    "announced": 0.057,
+    "real": 0.051,
+    "n": 7015
+   },
+   {
+    "bin": "(0.1, 0.3]",
+    "announced": 0.194,
+    "real": 0.192,
+    "n": 11327
+   },
+   {
+    "bin": "(0.3, 0.5]",
+    "announced": 0.392,
+    "real": 0.392,
+    "n": 6700
+   },
+   {
+    "bin": "(0.5, 0.7]",
+    "announced": 0.601,
+    "real": 0.587,
+    "n": 5660
+   },
+   {
+    "bin": "(0.7, 0.8]",
+    "announced": 0.753,
+    "real": 0.732,
+    "n": 3517
+   },
+   {
+    "bin": "(0.8, 0.9]",
+    "announced": 0.855,
+    "real": 0.859,
+    "n": 5520
+   },
+   {
+    "bin": "(0.9, 1.0]",
+    "announced": 0.951,
+    "real": 0.95,
+    "n": 9160
+   }
+  ],
+  "top10": 0.4853,
+  "top10_small_firms": 0.4993,
+  "lists": 4000,
+  "win_rate_if_bid": [
+   {
+    "announced": 0.338,
+    "real": 0.351
+   },
+   {
+    "announced": 0.283,
+    "real": 0.295
+   },
+   {
+    "announced": 0.255,
+    "real": 0.263
+   },
+   {
+    "announced": 0.229,
+    "real": 0.24
+   },
+   {
+    "announced": 0.186,
+    "real": 0.195
+   }
+  ]
+ }
+}

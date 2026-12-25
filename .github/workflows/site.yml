@@ -46,6 +46,12 @@ jobs:
         run: |
           test -s site/public/data/firms.json || { echo "no firms.json: run the nightly workflow first"; exit 1; }
           test -d site/public/data/firm || { echo "no firm/: run the nightly workflow first"; exit 1; }
+          python3 - <<'PY'
+          import json
+          fields = json.load(open("site/public/data/firms.json"))["fields"]
+          # Firm files older than the matching lots would show "no open lot" on every firm page
+          assert "match" in fields, "firm pages without their matching lots: run the nightly workflow first"
+          PY
       - uses: actions/setup-node@v7
         with:
           node-version: 22
