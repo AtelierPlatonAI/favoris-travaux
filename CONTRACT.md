@@ -253,3 +253,43 @@ def build_firm_files(eng, T: pd.DataFrame, P: pd.DataFrame, lots: pd.DataFrame, 
   the scoreboard, then every firm of the history by wins descending, then the buyers shown in the profiles.
 - Budget of the firm step on the developer machine: under 4 minutes with LightGBM `num_threads=4`, under 4 GB of extra
   memory. SHAP is computed only for the pairs written in `open.lots`.
+
+## Matching lots on the firm pages (added 2026-12-25, replaces `open.lots`)
+
+A firm page no longer shows the chance of being THE winner (0 % for most firms). It shows the open lots of the firm's
+trade. This section wins over "Firm pages" above wherever they differ.
+
+- `trade` (0..1, shown): how much the lot looks like the contracts the firm wins. Binary LightGBM, a lot the firm won
+  against a random lot of the same region and quarter (one for one), text and CPV features only. It is NOT a chance of winning.
+- order (never written, never shown): the same classifier with area, distance and buyer features. It only sorts the lots.
+- `bids`: expected number of bids of the lot (LightGBM, Poisson). The page shows "1 chance sur round(bids)" if the firm bids.
+- Area of a firm: departments at most 100 km (prefecture to prefecture) from a department where it won, its own included.
+- A corrected notice (same buyer, same title, same lot title) replaces the earlier one: the last published is kept.
+
+`firm/<siren>.json`: `open` keeps only `candidate`, `top10`, `top1` (`open.lots` is removed). New key:
+```json
+"match": {
+  "total": 18,
+  "lots": [
+    {"tender": "26-118877", "lot": 0, "title": "Réhabilitation énergétique", "lot_title": "", "buyer": "RATP Habitat",
+     "dept": "75", "published": "2026-12-05", "deadline": "2027-01-11T11:00:00+00:00",
+     "trade": 0.88, "bids": 5.2, "dept_wins": 0, "near_dept": "93", "buyer_wins": 0, "buyer_last_year": null,
+     "closest": {"title": "Marché de travaux de rénovation énergétique de la résidence", "year": 2024}}
+  ]}
+```
+- `total`: lots of its area with `trade` >= `affinity.MIN_TRADE`. `lots`: the first `affinity.MAX_LOTS`, best order first
+  (NOT sorted by `trade`: keep the order of the file). `trade` rounded to 0.01, `bids` to 0.1 (>= 1).
+- `dept_wins`: wins of the firm in the lot's department. `near_dept`: when `dept_wins` is 0, the nearest department where it
+  won, else "". `buyer_wins`: wins with this buyer; `buyer_last_year`: null when 0. `closest`: its won contract with the
+  most similar title, title cleaned and cut as the evidence of the favorites; null when there is none.
+
+`firms.json`: `fields` becomes `["siren", "name", "dept", "wins", "top10", "top1", "match"]`, `match` = `match.total`.
+
+`pipeline/affinity.py` (owned by the coordinator):
+```python
+def match_lots(eng, T, lots, today) -> pd.DataFrame
+    # T, lots as in build_firm_files. One row per written pair, sorted by f then best order first. Columns:
+    # f, tid, trade, bids, dept_wins, near_dept, buyer_wins, buyer_last_year (0 when none),
+    # closest_title_id (-1 when none), closest_year, total (match.total of the firm, repeated)
+```
+The SHAP step of `firms.py` (drivers, facts, families) and the evidence of the firm lots are removed with `open.lots`.
