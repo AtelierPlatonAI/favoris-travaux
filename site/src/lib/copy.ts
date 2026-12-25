@@ -120,8 +120,8 @@ export const copy = {
     lede: (wins: number, wins24: number) =>
       `${int(wins)} ${plural(wins, 'marché public de travaux gagné', 'marchés publics de travaux gagnés')} depuis 2018, dont ${wins24 ? int(wins24) : 'aucun'} ces deux dernières années.`,
     // The figure before this text carries the yellow underline.
-    ledeMatch: (n: number) => plural(n, "lot ouvert aujourd'hui correspond à son métier.", "lots ouverts aujourd'hui correspondent à son métier."),
-    ledeNone: "Aucun lot ouvert aujourd'hui ne correspond à son métier.",
+    ledeMatch: (n: number) => plural(n, "lot ouvert autour de ses départements correspond à son métier.", "lots ouverts autour de ses départements correspondent à son métier."),
+    ledeNone: "Aucun lot ouvert autour de ses départements ne correspond à son métier.",
     hiddenTitle: 'Entreprise non diffusible',
     hiddenText: "Cette entreprise a demandé que son identité ne soit pas diffusée. Le site montre seulement ses marchés.",
     noName: (s: string) => `SIREN ${sirenLabel(s)}`,
@@ -169,7 +169,7 @@ export const copy = {
       more: (n: number) => `Voir ${plural(n, "l'autre", `les ${n} autres`)}`,
       fold: 'Replier',
       note: `«${NBSP}Son métier${NBSP}» dit à quel point le lot ressemble aux marchés qu'elle a gagnés, ce n'est pas une chance de gagner. «${NBSP}Si elle répond${NBSP}» est une moyenne${NBSP}: 1 divisé par le nombre d'offres attendu.`,
-      empty: "Aucun lot ouvert aujourd'hui ne ressemble assez aux marchés qu'elle gagne. La liste change chaque nuit.",
+      empty: "Aucun lot ouvert autour de ses départements ne ressemble assez aux marchés qu'elle gagne. La liste change chaque nuit.",
       lotUnique: 'Lot unique',
     },
     competitors: {

@@ -265,9 +265,7 @@ trade. This section wins over "Firm pages" above wherever they differ.
 - order (never written, never shown): the same classifier with area, distance and buyer features. It only sorts the lots.
 - `bids`: expected number of bids of the lot (LightGBM, Poisson). The page shows "1 chance sur round(bids)" if the firm bids.
 - Area of a firm: departments at most 100 km (prefecture to prefecture) from a department where it won, its own included.
-- Every lot of its area is scored for a firm with `affinity.BIG_FIRM` contracts or more, a shortlist of `affinity.SHORTLIST`
-  lots for the others.
-- A corrected notice (same buyer, same title, same lot title) replaces the earlier one: the last published is kept.
+- A corrected notice (same buyer, same title, same lot title) replaces the earlier one: the last published is kept. Lots of one notice are never merged.
 
 `firm/<siren>.json`: `open` keeps only `candidate`, `top10`, `top1` (`open.lots` is removed). New key:
 ```json
@@ -284,7 +282,7 @@ trade. This section wins over "Firm pages" above wherever they differ.
   (NOT sorted by `trade`: keep the order of the file). `trade` rounded to 0.01, `bids` to 0.1 (>= 1).
 - `dept_wins`: wins of the firm in the lot's department. `near_dept`: when `dept_wins` is 0, the nearest department where it
   won, else "". `buyer_wins`: wins with this buyer; `buyer_last_year`: null when 0. `closest`: its won contract with the
-  most similar title, title cleaned and cut as the evidence of the favorites; null when there is none.
+  most similar title, title cleaned, cut at a word with "…" after 160 characters; null when there is none.
 
 `firms.json`: `fields` becomes `["siren", "name", "dept", "wins", "top10", "top1", "match"]`, `match` = `match.total`.
 

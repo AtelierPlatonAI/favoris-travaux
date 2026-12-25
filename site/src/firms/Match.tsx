@@ -6,11 +6,6 @@ import type { MatchLot } from '../lib/types';
 import { MAP_NAMES } from '../home/FranceMap';
 import { Bar } from '../tender/Bar';
 
-// The pipeline cuts the title of a won contract at 160 characters, sometimes in the middle of a word.
-const CUT_AT = 160;
-const wonTitle = (title: string): string =>
-  title.length < CUT_AT ? title : `${title.replace(/\s+\S*$/, '').replace(/[\s,;:(/-]+$/, '')}…`;
-
 // An open lot of the firm's trade: how much it looks like the contracts the firm wins, then the plain facts.
 export function MatchCard({ lot: l }: { lot: MatchLot }) {
   const t = copy.firm.match;
@@ -70,7 +65,7 @@ export function MatchCard({ lot: l }: { lot: MatchLot }) {
           <Mark label={t.wonLabel}>
             <span className="voice">
               «{NBSP}
-              {wonTitle(l.closest.title)}
+              {l.closest.title}
               {NBSP}»
             </span>
             {l.closest.year ? `${NBSP}(${l.closest.year})` : ''}

@@ -96,8 +96,8 @@ Données publiques : BOAMP et données essentielles de la commande publique. Un 
 
 - Libellé : Entreprise · SIREN {siren} · {département principal}
 - Chapeau : {wins} marchés publics de travaux gagnés depuis 2018, dont {wins_24m} ces deux dernières années.
-  - si total > 0 : {total} lots ouverts aujourd'hui correspondent à son métier. (1 : 1 lot ouvert aujourd'hui correspond à son métier.)
-  - sinon : Aucun lot ouvert aujourd'hui ne correspond à son métier.
+  - si total > 0 : {total} lots ouverts autour de ses départements correspondent à son métier. (1 : 1 lot ouvert autour de ses départements correspond à son métier.)
+  - sinon : Aucun lot ouvert autour de ses départements ne correspond à son métier.
 - Planche : légende Marchés gagnés par département / cartouche Dessin, Marchés, Départements, Premier, Dernier, Source (DECP)
 - Nomenclature : + {n} autres départements
 
@@ -113,7 +113,7 @@ Données publiques : BOAMP et données essentielles de la commande publique. Un 
   - Déjà gagné : « {title} » ({year}). Un titre coupé par le pipeline (160 caractères) finit par « … » après le dernier mot entier.
 - Repli : Voir les {n} autres / Replier
 - Note sous la liste : « Son métier » dit à quel point le lot ressemble aux marchés qu'elle a gagnés, ce n'est pas une chance de gagner. « Si elle répond » est une moyenne : 1 divisé par le nombre d'offres attendu.
-- Vide : Aucun lot ouvert aujourd'hui ne ressemble assez aux marchés qu'elle gagne. La liste change chaque nuit.
+- Vide : Aucun lot ouvert autour de ses départements ne ressemble assez aux marchés qu'elle gagne. La liste change chaque nuit.
 - Lot clos depuis le dernier calcul : affiché en fin de liste, avec sa date.
 
 ### Ses principaux concurrents

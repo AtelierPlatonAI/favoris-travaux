@@ -27,9 +27,7 @@ from pipeline.config import DATA_DIR, MODELS_DIR, TRAIN_Q, VALID_Q
 MIN_TRADE = 0.70   # lots under this trade score are not shown
 MAX_LOTS = 10      # lots written per firm: with 15, firm/ weighs 420 MB
 AREA_KM = 100.0    # a firm sees the lots of the departments at most this far from a department where it won
-SHORTLIST = 200    # lots per firm kept by the cheap linear score before the two classifiers
-BIG_FIRM = 100     # contracts from which every lot of the area is scored: a large firm has no single trade
-CHUNK = 1_000_000  # pairs scored at once
+TITLE_ROOM = 180   # characters of the text of a lot that the model reads for sure (64 tokens)
 BATCH = 128        # lots compared at once with the whole history
 SOFT = 40.0        # sharpness of the soft count of similar titles
 MAX_BIDS = 20      # larger counts are the bids of a whole operation, or errors
@@ -38,7 +36,6 @@ COLUMNS = ["f", "tid", "trade", "bids", "dept_wins", "near_dept", "buyer_wins", 
            "closest_year", "total"]
 
 TEXT = ["smax", "scen", "ssoft", "z", "zc", "bg", "fbg", "logn"]
-CHEAP = ["smax", "scen", "ssoft", "z", "zc", "bg"]
 TRADE = TEXT + ["sh4", "sh3", "vague"]
 ORDER = TRADE + ["dep_n", "dep_s", "reg_n", "reg_s", "buy_n", "buy_s", "km_mean", "km_min"]
 BIDS_HISTORY = {"h_b": ["b"], "h_c": ["c"], "h_dc": ["d", "c"], "h_d": ["d"], "h_bc": ["b", "c"]}
@@ -95,8 +92,12 @@ class FirmHistory:
         self.BG = torch.as_tensor(background, device=dev).float()
         self.cb = (self.C @ self.BG.T).mean(1).cpu().numpy()
         self.km = _dept_km(eng._depts)
+        # Part of the history writes "006" for "06": same department
+        place = {str(v): i for i, v in enumerate(eng._depts)}
+        self._dept = np.array([place.get(v[1:], i) if len(v) == 3 and v[0] == "0" else i for v, i in place.items()]
+                              + [len(place)])
         W = np.zeros((self.nf, len(self.km)), "float32")
-        np.add.at(W, (f, H["d"].values), 1)
+        np.add.at(W, (f, self.dept(H["d"].values)), 1)
         self.dept_wins = W
         known = np.append(np.array([d != "NA" for d in eng._depts]), False) & (self.km.min(1) < FAR)
         Wk = np.where(known, W, 0)
@@ -112,6 +113,10 @@ class FirmHistory:
         self.region = self._counts("r")
         self.buyer = self._counts("b")
         self.cpv4, self.cpv3 = self._counts("cpv4"), self._counts("cpv3")
+
+    def dept(self, d: np.ndarray) -> np.ndarray:
+        """Codes of the departments, the last one for a department never seen in the history."""
+        return self._dept[np.minimum(d, len(self._dept) - 1)]
 
     def _counts(self, col: str) -> pd.Series:
         key = self.H["cpv"].str[:3] if col == "cpv3" else self.H[col]
@@ -169,7 +174,7 @@ def add_facts(hist: FirmHistory, X: pd.DataFrame, L: pd.DataFrame, lot: np.ndarr
     X["sh4"] = hist.lookup(hist.cpv4, firm, c4) / n
     X["sh3"] = hist.lookup(hist.cpv3, firm, c3) / n
     X["vague"] = np.isin(c4, ["4500", ""])
-    d = np.minimum(L["d"].values, len(hist.km) - 1)[lot]
+    d = hist.dept(L["d"].values)[lot]
     for name, count in (("dep", hist.dept_wins[firm, d]), ("reg", hist.lookup(hist.region, firm, L["r"].values[lot])),
                         ("buy", hist.lookup(hist.buyer, firm, L["b"].values[lot]))):
         X[name + "_n"], X[name + "_s"] = np.log1p(count), count / n
@@ -192,7 +197,7 @@ def with_bids(df: pd.DataFrame) -> pd.Series:
     g = df[df["offers"].notna()].groupby(["buyer", "date"])["offers"].agg(["size", "nunique"]).reset_index()
     m = df[["buyer", "date"]].merge(g, on=["buyer", "date"], how="left")
     whole = ((m["size"] >= 3) & (m["nunique"] == 1)).values
-    ok = ~whole & (df["offers"] <= MAX_BIDS) & df["competitive"] & (df["date"] >= "2024-01-01")
+    ok = ~whole & df["offers"].between(1, MAX_BIDS) & df["competitive"] & (df["date"] >= "2024-01-01")
     return df["offers"].where(ok)
 
 
@@ -241,36 +246,35 @@ def latest_notices(lots: pd.DataFrame) -> np.ndarray:
                       "i": lots["idweb"].values, "n": lots["lot_n"].values})
     # Lots without a title of their own are told apart by their number
     k["l"] = k["l"].where(k["l"] != "", "lot " + k["n"].astype(str))
-    return np.sort(k.sort_values(["p", "i"], kind="stable").drop_duplicates(["b", "t", "l"], keep="last").index.values)
+    last = k.sort_values(["p", "i"], kind="stable").groupby(["b", "t", "l"])["i"].transform("last")
+    return np.flatnonzero((k["i"] == last.reindex(k.index)).values)   # lots of one notice are never merged
 
 
-def _candidates(hist: FirmHistory, El: torch.Tensor, L: pd.DataFrame, firms: np.ndarray, k: int, cheap: np.ndarray):
-    """The k lots of the area of each firm with the best cheap score (a linear model on the similarities).
-    Returns (lot positions, firm codes, similarity features)."""
-    d = np.minimum(L["d"].values, len(hist.km) - 1)
-    bg = El @ hist.BG.T
-    mean, std = bg.mean(1).cpu().numpy(), bg.std(1).cpu().numpy()
-    slot, log_n, cb = hist.slot[firms], np.log(np.maximum(hist.n[firms], 1)), hist.cb[firms]
+def lot_texts(title: pd.Series, lot_title: pd.Series) -> list[str]:
+    """Text of each lot for the trade vectors. A long tender title is cut so that the name of the lot is always read."""
+    out = []
+    for t, n in zip(title.fillna("").astype(str), lot_title.fillna("").astype(str)):
+        out.append(f"{t[:max(TITLE_ROOM - len(n), 60)]} - {n}" if n else t)
+    return out
+
+
+def score_area(hist: FirmHistory, El: torch.Tensor, L: pd.DataFrame, model) -> pd.DataFrame:
+    """Features of every pair (f, lot) of the area of a firm with a trade score of MIN_TRADE or more."""
+    d, firms, kept = hist.dept(L["d"].values), hist.firms, []
     C = hist.C[torch.as_tensor(firms, device=El.device)]
-    rows = np.arange(len(firms))[:, None]
-    top_s = np.empty((len(firms), 0), "float32")
-    top_l, sims = np.empty((len(firms), 0), "int32"), np.empty((len(firms), 0, 3), "float32")
-    for s in range(0, len(El) if len(firms) else 0, BATCH):
-        best, soft = _segments(El[s:s + BATCH] @ hist.Eh.T, hist)
-        best, cen = best[:, slot], (El[s:s + BATCH] @ C.T).cpu().numpy()
-        soft = np.log(soft[:, slot] + 1e-9 * hist.n[firms]) - log_n
-        m, sd = mean[s:s + BATCH, None], std[s:s + BATCH, None]
-        score = (cheap[0] * best + cheap[1] * cen + cheap[2] * soft + cheap[3] * (best - m) / sd + cheap[4] * (cen - cb)
-                 + cheap[5] * m).astype("float32")
-        score = np.where(hist.km_min[np.ix_(firms, d[s:s + BATCH])].T <= AREA_KM, score, -np.inf).T
-        new_l = np.broadcast_to(np.arange(s, s + score.shape[1], dtype="int32"), score.shape)
-        top_s, top_l = np.concatenate([top_s, score], 1), np.concatenate([top_l, new_l], 1)
-        sims = np.concatenate([sims, np.stack([best.T, cen.T, soft.T], 2).astype("float32")], 1)
-        if top_s.shape[1] > k:
-            pick = np.argpartition(-top_s, k - 1, axis=1)[:, :k]
-            top_s, top_l, sims = top_s[rows, pick], top_l[rows, pick], sims[rows, pick]
-    i, j = np.nonzero(np.isfinite(top_s))
-    return top_l[i, j].astype("int64"), firms[i], sims[i, j]
+    for s in range(0, len(El), BATCH):
+        E, part = El[s:s + BATCH], L.iloc[s:s + BATCH]
+        i, j = np.nonzero(hist.km_min[np.ix_(firms, d[s:s + BATCH])].T <= AREA_KM)
+        if not len(i):
+            continue
+        firm, (best, soft) = firms[j], _segments(E @ hist.Eh.T, hist)
+        sims = np.stack([best[i, j], (E @ C.T).cpu().numpy()[i, j],
+                         np.log(soft[i, j] / np.maximum(hist.n[firm], 1) + 1e-9)], 1)
+        X = add_facts(hist, _text_frame(hist, E, i, firm, sims), part, i, firm)
+        trade = model.predict(X[TRADE])
+        ok = trade >= MIN_TRADE
+        kept.append(X[ok].assign(f=firm[ok], lot=i[ok] + s, trade=trade[ok]))
+    return pd.concat(kept, ignore_index=True) if kept else pd.DataFrame(columns=ORDER + ["f", "lot", "trade"])
 
 
 def match_lots(eng, T: pd.DataFrame, lots: pd.DataFrame, today) -> pd.DataFrame:
@@ -283,25 +287,14 @@ def match_lots(eng, T: pd.DataFrame, lots: pd.DataFrame, today) -> pd.DataFrame:
     L = T[["tid", "b", "d", "r", "c", "title_id"]].reset_index(drop=True)
     L["cpv"], L["proc"] = lots["cpv"].values, lots["proc"].values
     L = L.iloc[keep].reset_index(drop=True)
-    El = torch.from_numpy(trade_text.embed(texts.iloc[L["title_id"].values].tolist(), eng.data_dir)).to(eng.dev)
+    words = lots.iloc[keep]
+    El = torch.from_numpy(trade_text.embed(lot_texts(words["title"], words["lot_title"]), eng.data_dir)).to(eng.dev)
 
-    # Two passes: every lot of the area for the large firms, a shortlist for the others
-    big = hist.n[hist.firms] >= BIG_FIRM
-    parts = [_candidates(hist, El, L, hist.firms[big], len(L), basis["cheap"]),
-             _candidates(hist, El, L, hist.firms[~big], min(SHORTLIST, len(L)), basis["cheap"])]
-    trade_model, kept = _load("affinity_trade.txt"), []
-    for lot, firm, sims in parts:
-        for s in range(0, len(lot), CHUNK):
-            i, j = lot[s:s + CHUNK], firm[s:s + CHUNK]
-            X = add_facts(hist, _text_frame(hist, El, i, j, sims[s:s + CHUNK]), L, i, j)
-            score = trade_model.predict(X[TRADE])
-            ok = score >= MIN_TRADE
-            kept.append((X[ok], i[ok], j[ok], score[ok]))
-    X = pd.concat([k[0] for k in kept], ignore_index=True)
-    lot, firm, trade = (np.concatenate([k[c] for k in kept]) for c in (1, 2, 3))
-    order = _load("affinity_order.txt").predict(X[ORDER])
-
-    M = pd.DataFrame({"f": firm, "lot": lot, "trade": trade, "order": order})
+    M = score_area(hist, El, L, _load("affinity_trade.txt"))
+    if M.empty:
+        return pd.DataFrame(columns=COLUMNS)
+    M["order"] = _load("affinity_order.txt").predict(M[ORDER])
+    M = M[["f", "lot", "trade", "order"]]
     M = M.sort_values(["f", "order", "trade", "lot"], ascending=[True, False, False, True], ignore_index=True)
     M["total"] = M.groupby("f")["f"].transform("size")
     M = M[M.groupby("f").cumcount() < MAX_LOTS].reset_index(drop=True)
@@ -309,7 +302,7 @@ def match_lots(eng, T: pd.DataFrame, lots: pd.DataFrame, today) -> pd.DataFrame:
     past = eng.df[eng.df["known"] < today].assign(N=with_bids(eng.df[eng.df["known"] < today]))
     Xb = bids_features(eng, past[past["N"].notna()], L, _rows(eng.E, L["title_id"]), basis)
     bids = _load("bids.txt").predict(Xb)
-    f, li, d = M["f"].values, M["lot"].values, np.minimum(L["d"].values, len(hist.km) - 1)
+    f, li, d = M["f"].values, M["lot"].values, hist.dept(L["d"].values)
     M["tid"], M["bids"] = L["tid"].values[li], np.maximum(bids[li], 1.0)
     M["dept_wins"] = hist.dept_wins[f, d[li]].astype(int)
     near = hist.near[f, d[li]]
@@ -405,16 +398,6 @@ def evaluate(eng, V, quarters, basis, n_lists: int = 4000) -> dict:
                                  "real": round(float((dec == k).sum() / n[dec == k].sum()), 3)} for k in range(5)]}
 
 
-def _cheap_weights(X: pd.DataFrame, y: np.ndarray) -> np.ndarray:
-    """Weights of the linear score of the shortlist. The features that only depend on the firm are fitted too, then
-    left out: they do not change the order of the lots of a firm."""
-    from sklearn.linear_model import LogisticRegression
-    cols = CHEAP + ["fbg", "logn"]
-    std = X[cols].std().values
-    fit = LogisticRegression(max_iter=1000).fit(X[cols] / std, y)
-    return (fit.coef_[0] / std)[:len(CHEAP)]
-
-
 def train(eng, V) -> None:
     import lightgbm as lgb
     rng = np.random.default_rng(0)
@@ -424,12 +407,10 @@ def train(eng, V) -> None:
     axes = torch.linalg.eigh((S - mean).T @ (S - mean))[1][:, -64:]
     basis = {"background": _rows(V, ids[:1000]).cpu().numpy(),
              "mean": mean.cpu().numpy(), "axes": axes.cpu().numpy()}
+    np.savez_compressed(MODELS_DIR / "affinity_basis.npz", **{k: v.astype("float16") for k, v in basis.items()})
+    basis = _basis()
     parts = [_pairs(eng, V, q, basis, rng)[:2] for q in AFFINITY_TRAIN_Q]
     X, y = pd.concat([p[0] for p in parts]), np.concatenate([p[1] for p in parts])
-    basis["cheap"] = _cheap_weights(X, y)
-    np.savez_compressed(MODELS_DIR / "affinity_basis.npz",
-                        **{k: v.astype("float32" if k == "cheap" else "float16") for k, v in basis.items()})
-    basis = _basis()
     Xs, ys = _pairs(eng, V, AFFINITY_STOP_Q, basis, rng)[:2]
     common = dict(num_leaves=31, min_data_in_leaf=200, verbose=-1, num_threads=12, seed=0, deterministic=True)
     for name, cols in (("affinity_trade.txt", TRADE), ("affinity_order.txt", ORDER)):

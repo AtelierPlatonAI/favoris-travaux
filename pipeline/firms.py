@@ -194,7 +194,13 @@ def _closest_titles(eng, title_ids: np.ndarray) -> list:
 
     ids, inverse = np.unique(title_ids, return_inverse=True)
     titles = eng.titles["title"].values
-    cleaned = [None if i < 0 else _clean_title(titles[i])[:EVIDENCE_TITLE_MAX] for i in ids.tolist()]
+
+    def cut(title: str) -> str:
+        if len(title) <= EVIDENCE_TITLE_MAX:
+            return title
+        return title[:EVIDENCE_TITLE_MAX].rsplit(" ", 1)[0].rstrip(" ,;:(/-") + "…"
+
+    cleaned = [None if i < 0 else cut(_clean_title(titles[i])) for i in ids.tolist()]
     return np.array(cleaned, dtype=object)[inverse].tolist()
 
 

@@ -105,7 +105,7 @@ class BuildMatchTest(unittest.TestCase):
             "tender": "26-2", "lot": 3, "title": "Voirie", "lot_title": "Couverture", "buyer": "VILLE B", "dept": "59",
             "published": "2026-12-06", "deadline": "2027-01-12T11:00:00+00:00", "trade": 0.7, "bids": 5.2,
             "dept_wins": 2, "near_dept": "", "buyer_wins": 2, "buyer_last_year": 2025,
-            "closest": {"title": live._clean_title(LONG_TITLE)[:live.EVIDENCE_TITLE_MAX], "year": 2025}})
+            "closest": {"title": "Réfection de la toiture…", "year": 2025}})   # cut after a whole word
         self.assertEqual(second["title"], "Réhabilitation-école")
         self.assertEqual((second["trade"], second["bids"], second["near_dept"]), (0.91, 1.0, "62"))
         self.assertIsNone(second["buyer_last_year"])
