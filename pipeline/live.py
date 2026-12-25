@@ -37,9 +37,6 @@ EVIDENCE_POOL = 8      # nearest contracts looked at before removing repeated ti
 DEFAULT_NAME_REQUESTS = 4000
 MAX_NOTICES_AGE = 3   # days: older saved notices are not used when BOAMP does not answer
 SUM_TOLERANCE = 2e-4   # `confidence` is the sum of five `p` rounded to 4 decimals
-FIRM_FAMILIES = {"text", "buyer", "local", "profile"}
-FIRM_FACT_KEYS = {"buyer_wins", "buyer_last_year", "dept_trade_wins", "region_trade_wins", "similar_wins",
-                  "trade_share", "total_wins"}
 
 STEPS: dict[str, float] = {}
 
@@ -401,6 +398,7 @@ def update_archive(path: Path, lots: pd.DataFrame, top: pd.DataFrame, today: dat
 
 def check_firms(d: Path, tender_ids: set, err) -> int:
     """Validate firms.json and firm/<siren>.json against CONTRACT.md. Returns the number of firm files."""
+    from pipeline.affinity import MAX_LOTS, MIN_TRADE
     from pipeline.firms import valid_siren
 
     def is_int(x):
@@ -423,21 +421,22 @@ def check_firms(d: Path, tender_ids: set, err) -> int:
     except (OSError, ValueError) as exc:
         err(f"firms.json: cannot read ({exc})")
         return 0
-    fields = ["siren", "name", "dept", "wins", "top10", "top1"]
+    fields = ["siren", "name", "dept", "wins", "top10", "top1", "match"]
     rows = index.get("rows") if isinstance(index, dict) else None
     if not isinstance(rows, list) or index.get("fields") != fields or not is_str(index.get("generated_at")):
         err("firms.json: bad generated_at, fields or rows")
         return 0
-    types = [is_str, is_str, is_str, is_int, is_int, is_int]
-    if not all(isinstance(r, list) and len(r) == 6 and all(ok(v) for ok, v in zip(types, r)) for r in rows):
+    types = [is_str, is_str, is_str, is_int, is_int, is_int, is_int]
+    if not all(isinstance(r, list) and len(r) == len(fields) and all(ok(v) for ok, v in zip(types, r)) for r in rows):
         err("firms.json: a row has the wrong length or types")
-    if [r[3] for r in rows if len(r) == 6] != sorted((r[3] for r in rows if len(r) == 6), reverse=True):
+    wins = [r[3] for r in rows if len(r) == len(fields)]
+    if wins != sorted(wins, reverse=True):
         err("firms.json: rows not sorted by wins descending")
     listed_sirens = {r[0] for r in rows if r}
     if len(listed_sirens) != len(rows):
         err("firms.json: duplicate siren")
 
-    seen_firm, hidden, rivals, n_files, n_bytes = set(), set(), set(), 0, 0
+    seen_firm, hidden, rivals, match_totals, n_files, n_bytes = set(), set(), set(), {}, 0, 0
     for path in sorted((d / "firm").glob("*.json")) if (d / "firm").is_dir() else []:
         n_files += 1
         n_bytes += path.stat().st_size
@@ -475,30 +474,34 @@ def check_firms(d: Path, tender_ids: set, err) -> int:
             err(f"{where}: profile.buyers")
         if not listed(prof, "partners", 5, {"siren": is_str, "name": is_str, "together": is_int}):
             err(f"{where}: profile.partners")
-        if not all(is_int(op.get(k)) for k in ("candidate", "top10", "top1")):
-            err(f"{where}: open.candidate, top10 or top1")
+        if set(op) != {"candidate", "top10", "top1"} or not all(is_int(v) for v in op.values()):
+            err(f"{where}: open.candidate, top10 or top1 missing, not an integer, or another key")
+        match = doc.get("match")
         lot_keys = {"tender": is_str, "lot": is_int, "title": is_str, "lot_title": is_str, "buyer": is_str,
-                    "dept": is_str, "published": is_str, "deadline": is_str, "p": is_num, "rank": is_int,
-                    "candidates": is_int, "ahead": lambda x: isinstance(x, list) and len(x) <= 2,
-                    "drivers": lambda x: isinstance(x, list) and all(
-                        isinstance(v, dict) and v.get("family") in FIRM_FAMILIES and is_num(v.get("share")) for v in x),
-                    "facts": lambda x: isinstance(x, dict) and set(x) == FIRM_FACT_KEYS and all(
-                        v is None or is_num(v) for v in x.values()),
-                    "evidence": lambda x: isinstance(x, list) and len(x) <= N_EVIDENCE}
-        if not listed(op, "lots", 10, lot_keys):
-            err(f"{where}: open.lots")
+                    "dept": is_str, "published": is_str, "deadline": is_str, "trade": is_num, "bids": is_num,
+                    "dept_wins": is_int, "near_dept": is_str, "buyer_wins": is_int,
+                    "buyer_last_year": lambda x: x is None or is_int(x),
+                    "closest": lambda x: x is None or (isinstance(x, dict) and is_str(x.get("title"))
+                                                       and is_int(x.get("year")))}
+        if not (listed(match, "lots", MAX_LOTS, lot_keys) and is_int(match.get("total"))):
+            err(f"{where}: match (total or lots missing, too many lots, or a lot with a bad key or type)")
         else:
-            lots_ = op["lots"]
+            lots_ = match["lots"]
+            match_totals[path.stem] = match["total"]
+            if match["total"] < len(lots_):
+                err(f"{where}: match.total under the number of lots")
             if any(l["tender"] not in tender_ids for l in lots_):
-                err(f"{where}: an open lot points to a tender missing from tenders.json")
-            if [l["p"] for l in lots_] != sorted((l["p"] for l in lots_), reverse=True):
-                err(f"{where}: open.lots not sorted by p descending")
-            if any(not 0 <= l["p"] <= 1 or l["rank"] < 1 or len(l["ahead"]) > l["rank"] - 1 or l["candidates"] < l["rank"]
+                err(f"{where}: a matching lot points to a tender missing from tenders.json")
+            if any(not MIN_TRADE <= l["trade"] <= 1 for l in lots_):
+                err(f"{where}: matching lot with trade out of range")
+            if any(not l["bids"] >= 1 for l in lots_):
+                err(f"{where}: matching lot with bids under 1")
+            # near_dept says where the firm won, when not in the department of the lot; a firm may have none known
+            if any(l["near_dept"] != "" if l["dept_wins"] != 0 else l["near_dept"] == "" and bool(prof.get("depts"))
                    for l in lots_):
-                err(f"{where}: open lot with p, rank, ahead or candidates out of range")
-            if any(not all(isinstance(a, dict) and is_str(a.get("siren")) and is_str(a.get("name")) and is_num(a.get("p"))
-                           for a in l["ahead"]) for l in lots_):
-                err(f"{where}: bad ahead")
+                err(f"{where}: matching lot with near_dept inconsistent with dept_wins")
+            if any(l["buyer_wins"] == 0 and l["buyer_last_year"] is not None for l in lots_):
+                err(f"{where}: matching lot with a buyer_last_year and no buyer_wins")
         comp_keys = {"siren": is_str, "name": is_str, "strength": is_num, "wins_36m": is_int, "shared_buyers": is_int,
                      "buyers": lambda x: isinstance(x, list) and len(x) <= 2 and all(
                          isinstance(b, dict) and is_str(b.get("siren")) and is_str(b.get("name")) and is_int(b.get("you"))
@@ -520,6 +523,8 @@ def check_firms(d: Path, tender_ids: set, err) -> int:
         err(f"firms.json: {len(listed_sirens - seen_firm)} siren without a file in firm/")
     if listed_sirens & hidden:
         err("firms.json: lists an excluded firm")
+    if any(r[6] != match_totals[r[0]] for r in rows if len(r) == len(fields) and r[0] in match_totals):
+        err("firms.json: match differs from match.total of the firm file")
     if rivals - seen_firm:
         err("firm files: a competitor has no file")
     if n_bytes > FIRM_BYTES_LIMIT:
@@ -794,10 +799,10 @@ def report(stats, lots, tenders, T, P, shown, size, new_pairs, total_rows, resol
     named = sum(1 for s in shown["siren"].unique() if resolved.get(s))
     print(f"favorite firms with a name: {named} / {shown['siren'].nunique()}")
     print(f"JSON size: {size / 1e6:.2f} MB")
-    timing = ", ".join(f"{k} {v:.0f}s" for k, v in firm_stats["timing"].items() if isinstance(v, float))
+    timing = ", ".join(f"{k} {v:.0f}s" for k, v in firm_stats["timing"].items())
     print(f"firm pages: {firm_stats['firms']} files (excluded: {firm_stats['hidden']} not diffusible, "
           f"{firm_stats['invalid']} not a real SIREN), "
-          f"{firm_stats['firm_bytes'] / 1e6:.1f} MB, {firm_stats['lots_shown']} open lots shown, "
+          f"{firm_stats['firm_bytes'] / 1e6:.1f} MB, {firm_stats['lots_shown']} matching lots shown, "
           f"{firm_stats['seconds']:.0f}s ({timing})")
     print(f"archive: {new_pairs} new (notice, lot) pairs, {total_rows} rows")
     print("steps: " + ", ".join(f"{k} {v:.0f}s" for k, v in STEPS.items()))

@@ -1,7 +1,7 @@
 """Firm pages: one JSON file per firm of the history, and the search index `firms.json`.
 
-Called by `pipeline.live.run` (see "Firm pages" in CONTRACT.md). The history is processed with vectorised pandas and
-numpy operations; only the assembly of the 51,000 small documents is a Python loop.
+Called by `pipeline.live.run` (see "Firm pages" and "Matching lots on the firm pages" in CONTRACT.md). The history is
+processed with vectorised pandas and numpy operations; only the assembly of the 51,000 small documents is a Python loop.
 """
 import datetime
 import json
@@ -11,12 +11,9 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from pipeline import names
-from pipeline.config import MODELS_DIR
+from pipeline import affinity, names
 from pipeline.cpv import trade_label
 
-MAX_LOTS = 10             # open lots shown per firm
-MAX_AHEAD = 2             # firms ranked just above, per lot
 MAX_COMPETITORS = 6
 MAX_BUYERS = 8
 MAX_PARTNERS = 5
@@ -30,24 +27,8 @@ MIN_STRENGTH = 0.05
 MIN_SHARED_WINS = 2
 MIN_WINDOW_WINS = 3       # a firm with fewer wins in the window gets no competitor
 MIN_AMOUNTS = 3
-MIN_DRIVER_SHARE = 0.05
-SHAP_THREADS = 4
-SHAP_BATCH = 100_000
-SHAP_BUDGET_SECONDS = 200.0
-SHAP_FIRST_LOTS = 5       # lots that always get drivers; the others only if the time budget allows
 CHUNK_ENTRIES = 8_000_000  # entries expanded at once when comparing two firms: bounds the memory
 TOP_RANK = 10
-# Lots where the firm ranks worse than this are not written in `open.lots`: with the 10 best p of every firm the files
-# weigh 420 MB (limit 300 MB) and most of the extra lots are at p < 0.005, rank 100 or more of about 260 candidates.
-MAX_SHOWN_RANK = 50
-
-# SHAP families. Features describing the tender (b_n b_nfirms b_conc n_cand c pc) are left out.
-FAMILIES = {
-    "text": ["knn_w", "knn_max", "knn_cnt", "rk_knn", "bsim_emb", "bsim_tfidf", "knr_w", "knr_max", "knr_cnt", "rk_knr"],
-    "buyer": ["bw_n", "bw_days", "bw_share", "bwt_n", "bwt_days", "rk_bw"],
-    "local": ["dt_n", "dt_days", "dt_nrec", "rk_dt", "d_n", "d_nrec", "rk_d", "f_dept_share", "r_n", "rt_n", "rt_nrec"],
-    "profile": ["f_n", "f_days", "f_n12", "f_nbuyers", "ft_n", "f_trade_share"],
-}
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -194,68 +175,54 @@ def build_profiles(eng, H: pd.DataFrame, today: datetime.date, hidden: set, buye
 
 
 # ---------------------------------------------------------------------------------------------------------------
-# Open lots: pairs written, drivers, facts, evidence
+# Matching lots
 
-def _count_or_none(values) -> list:
-    """Integers, None for absent or zero values (as `reasons_of`)."""
-    a = np.asarray(values, dtype="float64")
-    ok = np.isfinite(a) & (a > 0)
-    return [int(v) if k else None for v, k in zip(np.where(ok, a, 0), ok)]
+def _lot_info(lots: pd.DataFrame) -> dict:
+    """{tid: the fields of the lot, as shown on a firm page}."""
+    from pipeline import live
 
-
-def _facts(Ps: pd.DataFrame, today: datetime.date) -> list:
-    """The `facts` of each selected pair."""
-    bw_n, bw_days = Ps["bw_n"].values.astype("float64"), Ps["bw_days"].values.astype("float64")
-    last_ok = np.isfinite(bw_n) & (bw_n > 0) & np.isfinite(bw_days)
-    day = np.datetime64(today) - np.where(last_ok, bw_days, 0).astype("int64").astype("timedelta64[D]")
-    last_year = np.where(last_ok, day.astype("datetime64[Y]").astype("int64") + 1970, 0).tolist()
-    cols = [_count_or_none(Ps[c].values) for c in ("bw_n", "dt_n", "rt_n", "knn_cnt", "f_n")]
-    share = Ps["f_trade_share"].values.astype("float64")
-    share = [round(float(s), 2) if np.isfinite(s) and s > 0 else None for s in share]
-    return [{"buyer_wins": a, "buyer_last_year": y if ok else None, "dept_trade_wins": b, "region_trade_wins": c,
-             "similar_wins": d, "trade_share": s, "total_wins": e}
-            for a, y, ok, b, c, d, s, e in zip(cols[0], last_year, last_ok, cols[1], cols[2], cols[3], share, cols[4])]
+    return {int(r.qid): {"tender": r.idweb, "lot": int(r.lot_n), "title": live._clean_title(r.title),
+                         "lot_title": live._lot_display(r.lot_title, int(r.lot_n)), "buyer": r.buyer_name,
+                         "dept": r.dept, "published": r.published, "deadline": r.deadline}
+            for r in lots.itertuples(index=False)}
 
 
-def _family_shares(model, X: pd.DataFrame, features: list) -> list:
-    """Per row, the list of {"family", "share"} from the SHAP contributions of the model."""
-    index = {name: i for i, name in enumerate(features)}
-    columns = [[index[c] for c in cols] for cols in FAMILIES.values()]
-    out = []
-    for s in range(0, len(X), SHAP_BATCH):
-        contrib = model.predict(X.iloc[s:s + SHAP_BATCH], pred_contrib=True, num_threads=SHAP_THREADS)
-        fam = np.stack([contrib[:, c].sum(axis=1) for c in columns], axis=1)
-        pos = np.maximum(fam, 0.0)
-        total = pos.sum(axis=1, keepdims=True)
-        share = np.divide(pos, total, out=np.zeros_like(pos), where=total > 0)
-        for row in share:
-            items = [(n, v) for n, v in zip(FAMILIES, row) if v >= MIN_DRIVER_SHARE]
-            items.sort(key=lambda x: -x[1])
-            out.append([{"family": n, "share": round(float(v), 2)} for n, v in items])
-    return out
+def _closest_titles(eng, title_ids: np.ndarray) -> list:
+    """Title of each closest contract, cleaned and cut as the evidence of the favorites; None for -1.
+    Each distinct title is cleaned once."""
+    from pipeline.live import EVIDENCE_TITLE_MAX, _clean_title
+
+    ids, inverse = np.unique(title_ids, return_inverse=True)
+    titles = eng.titles["title"].values
+    cleaned = [None if i < 0 else _clean_title(titles[i])[:EVIDENCE_TITLE_MAX] for i in ids.tolist()]
+    return np.array(cleaned, dtype=object)[inverse].tolist()
 
 
-def compute_drivers(P: pd.DataFrame, sel_pos: np.ndarray, rank_in_firm: np.ndarray, timing: dict) -> list:
-    """Drivers of the selected pairs. The first SHAP_FIRST_LOTS lots of each firm always get them, the others
-    only when the whole SHAP step is expected to stay under SHAP_BUDGET_SECONDS."""
-    from pipeline.engine import FEATURES, load_model
+def build_matches(eng, M: pd.DataFrame, nf: int) -> tuple:
+    """Rows of `affinity.match_lots` as tuples grouped by firm, in their order (best first), the bounds of each firm
+    and `match.total` per firm code."""
+    M = M.sort_values("f", kind="stable").reset_index(drop=True)  # stable: the order inside a firm is the ranking
+    f = M["f"].to_numpy("int64")
+    total = np.zeros(nf, dtype="int64")
+    total[f] = M["total"].to_numpy("int64")
+    cols = [M["tid"].to_numpy("int64").tolist(),
+            np.round(M["trade"].to_numpy("float64"), 2).tolist(),
+            np.round(M["bids"].to_numpy("float64"), 1).tolist(),
+            M["dept_wins"].to_numpy("int64").tolist(),
+            M["near_dept"].fillna("").tolist(),
+            M["buyer_wins"].to_numpy("int64").tolist(),
+            M["buyer_last_year"].to_numpy("int64").tolist(),
+            _closest_titles(eng, M["closest_title_id"].to_numpy("int64")),
+            M["closest_year"].to_numpy("int64").tolist()]
+    start, end = _bounds(f, nf)
+    return list(zip(*cols)), start, end, total
 
-    model = load_model(MODELS_DIR)
-    drivers = [[] for _ in range(len(sel_pos))]
-    first = np.flatnonzero(rank_in_firm < SHAP_FIRST_LOTS)
-    rest = np.flatnonzero(rank_in_firm >= SHAP_FIRST_LOTS)
-    t0 = time.monotonic()
-    for i, d in zip(first, _family_shares(model, P.iloc[sel_pos[first]][FEATURES], FEATURES)):
-        drivers[i] = d
-    elapsed = time.monotonic() - t0
-    expected = elapsed * (1 + len(rest) / max(1, len(first)))
-    timing["shap_pairs_first"] = len(first)
-    timing["shap_full"] = bool(expected <= SHAP_BUDGET_SECONDS)
-    if timing["shap_full"] and len(rest):
-        for i, d in zip(rest, _family_shares(model, P.iloc[sel_pos[rest]][FEATURES], FEATURES)):
-            drivers[i] = d
-        timing["shap_pairs_rest"] = len(rest)
-    return drivers
+
+def _match_lot(lot_info: dict, row: tuple) -> dict:
+    tid, trade, bids, dept_wins, near_dept, buyer_wins, last_year, title, year = row
+    return {**lot_info[tid], "trade": trade, "bids": bids, "dept_wins": dept_wins, "near_dept": near_dept,
+            "buyer_wins": buyer_wins, "buyer_last_year": last_year or None,
+            "closest": None if title is None else {"title": title, "year": year}}
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -438,58 +405,21 @@ def build_firm_files(eng, T: pd.DataFrame, P: pd.DataFrame, lots: pd.DataFrame, 
             cache[siren] = "" if siren in hidden_set else names.clean(resolved.get(siren) or "")
         return cache[siren]
 
-    def display_ahead(siren: str) -> str:
-        return display(siren) or ("" if siren in hidden_set else f"SIREN {siren}")
-
     t0 = time.monotonic()
     profiles, wins, main_dept = build_profiles(eng, H, today, excluded_set, buyer_names, display)
     lap("profiles", t0)
 
-    # Open lots: the pairs written, 10 best p per firm
-    P_f, P_tid, P_rank, P_p = P["f"].values, P["tid"].values, P["rank"].values, P["p"].values
-    near = np.flatnonzero(P_rank <= MAX_SHOWN_RANK)
-    order = near[np.lexsort((P_tid[near], P_rank[near], -P_p[near], P_f[near]))]
-    f_sorted = P_f[order]
-    first = np.flatnonzero(np.concatenate([[True], f_sorted[1:] != f_sorted[:-1]]))
-    pos_in_firm = np.arange(len(order)) - np.repeat(first, np.diff(np.append(first, len(order))))
-    sel_pos = order[pos_in_firm < MAX_LOTS]
-    rank_in_firm = pos_in_firm[pos_in_firm < MAX_LOTS]
+    t0 = time.monotonic()
+    M = affinity.match_lots(eng, T, lots, today)
+    match_rows, m_start, m_end, match_total = build_matches(eng, M, nf)
+    lot_info = _lot_info(lots)
+    lap("match", t0)
+
+    # Open lots where each firm is a candidate, is ranked in the top 10, is ranked first
+    P_f, P_rank = P["f"].values, P["rank"].values
     cand_n = np.bincount(P_f, minlength=nf)
     top10_n = np.bincount(P_f[P_rank <= TOP_RANK], minlength=nf)
     top1_n = np.bincount(P_f[P_rank == 1], minlength=nf)
-    cand_size = P.groupby("tid")["f"].transform("size").values
-
-    t0 = time.monotonic()
-    drivers = compute_drivers(P, sel_pos, rank_in_firm, timing)
-    lap("shap", t0)
-
-    t0 = time.monotonic()
-    Ps = P.iloc[sel_pos]
-    facts = _facts(Ps, today)
-    sel = pd.DataFrame({"tid": Ps["tid"].values, "f": Ps["f"].values}).reset_index(drop=True)
-    evidence = live.build_evidence(eng, sel, T, today)
-    lap("evidence", t0)
-
-    t0 = time.monotonic()
-    lot_info = {}
-    for r in lots.itertuples(index=False):
-        lot_info[int(r.qid)] = {"tender": r.idweb, "lot": int(r.lot_n), "title": live._clean_title(r.title),
-                                "lot_title": live._lot_display(r.lot_title, int(r.lot_n)), "buyer": r.buyer_name,
-                                "dept": r.dept, "published": r.published, "deadline": r.deadline}
-    p4 = np.round(P_p.astype("float64"), 4)
-
-    def ahead_of(pos: int, rank: int) -> list:
-        return [{"siren": sirens[P_f[pos - k]], "name": display_ahead(sirens[P_f[pos - k]]), "p": float(p4[pos - k])}
-                for k in range(1, min(MAX_AHEAD, rank - 1) + 1)]
-
-    firm_lots: dict = {}
-    for i, pos in enumerate(sel_pos.tolist()):
-        tid, f, rank = int(P_tid[pos]), int(P_f[pos]), int(P_rank[pos])
-        firm_lots.setdefault(f, []).append({
-            **lot_info[tid], "p": float(p4[pos]), "rank": rank, "candidates": int(cand_size[pos]),
-            "ahead": ahead_of(pos, rank), "drivers": drivers[i], "facts": facts[i],
-            "evidence": evidence.get((tid, f), [])})
-    lap("lots", t0)
 
     t0 = time.monotonic()
     competitors = build_competitors(eng, H, today, excluded_f, ahead_counts(P, nf), buyer_names, display, nf)
@@ -501,25 +431,30 @@ def build_firm_files(eng, T: pd.DataFrame, P: pd.DataFrame, lots: pd.DataFrame, 
     history_until = past.max().date().isoformat()
     folder = out / "firm"
     folder.mkdir(parents=True, exist_ok=True)
-    total_bytes, rows = 0, []
+    total_bytes, lots_shown, rows = 0, 0, []
     for f, profile in profiles.items():
         if excluded_f[f]:
             continue
         siren = sirens[f]
+        matching = [_match_lot(lot_info, r) for r in match_rows[m_start[f]:m_end[f]]]
+        lots_shown += len(matching)
         doc = {"siren": siren, "name": display(siren), "hidden": False, "generated_at": generated,
                "history_until": history_until, "profile": profile,
-               "open": {"candidate": int(cand_n[f]), "top10": int(top10_n[f]), "top1": int(top1_n[f]),
-                        "lots": firm_lots.get(f, [])},
+               "open": {"candidate": int(cand_n[f]), "top10": int(top10_n[f]), "top1": int(top1_n[f])},
+               "match": {"total": int(match_total[f]), "lots": matching},
                "competitors": competitors.get(f, [])}
         text = json.dumps(doc, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
         (folder / f"{siren}.json").write_bytes(text)
         total_bytes += len(text)
-        rows.append([siren, display(siren), main_dept[f], profile["wins"], int(top10_n[f]), int(top1_n[f])])
+        rows.append([siren, display(siren), main_dept[f], profile["wins"], int(top10_n[f]), int(top1_n[f]),
+                     int(match_total[f])])
     rows.sort(key=lambda r: (-r[3], r[0]))
-    index = {"generated_at": generated, "fields": ["siren", "name", "dept", "wins", "top10", "top1"], "rows": rows}
+    index = {"generated_at": generated, "fields": ["siren", "name", "dept", "wins", "top10", "top1", "match"],
+             "rows": rows}
     total_bytes += live.dump(index, out / "firms.json")
     lap("write", t0)
 
     active = set(sirens[wins > 0])
-    return {"firms": len(rows), "firm_bytes": total_bytes, "lots_shown": len(sel_pos),
-            "seconds": round(time.monotonic() - t_start, 1), "timing": timing, "hidden": len(hidden_set & active), "invalid": len((invalid_set - hidden_set) & active)}
+    return {"firms": len(rows), "firm_bytes": total_bytes, "lots_shown": lots_shown,
+            "seconds": round(time.monotonic() - t_start, 1), "timing": timing,
+            "hidden": len(hidden_set & active), "invalid": len((invalid_set - hidden_set) & active)}
