@@ -35,12 +35,19 @@ jobs:
       - name: Download data
         run: gh release download data --dir data --clobber
       - name: Check the data files
-        run: test -s data/works.parquet && test -s data/titles.parquet && test -s data/title_emb.npy
+        run: |
+          for f in works.parquet titles.parquet title_emb.npy title_emb_trade.npy title_emb_trade.json e5-trade.tar; do
+            test -s "data/$f" || { echo "missing data/$f"; exit 1; }
+          done
       - name: Update the history
         shell: bash   # with pipefail: a failure of the update must fail the job
         run: python -m pipeline.history --data-dir data | tee history.log
+      - name: Vectors by trade of the new titles
+        run: python -m pipeline.trade_text --data-dir data
       - name: Upload the history
-        run: gh release upload data data/works.parquet data/titles.parquet data/title_emb.npy --clobber
+        run: |
+          gh release upload data data/works.parquet data/titles.parquet data/title_emb.npy \
+            data/title_emb_trade.npy data/title_emb_trade.json --clobber
       - name: Record the update
         # A commit every week also keeps the scheduled workflows alive (GitHub disables them after 60 days without activity).
         run: |

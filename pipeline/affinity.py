@@ -1,10 +1,11 @@
 """Matching lots of a firm: how much an open lot looks like the contracts it wins, and how many bids to expect.
 
-See "Matching lots on the firm pages" in CONTRACT.md. Three small LightGBM models, saved in models/:
+See "Matching lots on the firm pages" in CONTRACT.md. The titles are compared with the vectors of `trade_text` (e5
+fine-tuned on the titles won by the same firm). Three small LightGBM models, saved in models/:
 - affinity_trade.txt: a lot the firm won against a random lot of the same region and quarter, text and CPV features.
   Its output is the `trade` score shown on the page. It is not a chance of winning.
 - affinity_order.txt: the same classifier with the area, the distance and the buyer. It only sorts the lots.
-- bids.txt: expected number of bids of a lot (Poisson).
+- bids.txt: expected number of bids of a lot (Poisson, base e5 vectors).
 
     python -m pipeline.affinity --train    # train on 2025 Q1 to Q2, early stopping on Q3, report on the val quarter
     python -m pipeline.affinity --test     # saved models on the 2026 quarters, once, for the published figures
@@ -20,12 +21,15 @@ import numpy as np
 import pandas as pd
 import torch
 
+from pipeline import trade_text
 from pipeline.config import DATA_DIR, MODELS_DIR, TRAIN_Q, VALID_Q
 
 MIN_TRADE = 0.70   # lots under this trade score are not shown
-MAX_LOTS = 15      # lots written per firm
+MAX_LOTS = 10      # lots written per firm: with 15, firm/ weighs 420 MB
 AREA_KM = 100.0    # a firm sees the lots of the departments at most this far from a department where it won
-SHORTLIST = 150    # lots per firm kept by the cheap score before the two classifiers
+SHORTLIST = 200    # lots per firm kept by the cheap linear score before the two classifiers
+BIG_FIRM = 100     # contracts from which every lot of the area is scored: a large firm has no single trade
+CHUNK = 1_000_000  # pairs scored at once
 BATCH = 128        # lots compared at once with the whole history
 SOFT = 40.0        # sharpness of the soft count of similar titles
 MAX_BIDS = 20      # larger counts are the bids of a whole operation, or errors
@@ -34,6 +38,7 @@ COLUMNS = ["f", "tid", "trade", "bids", "dept_wins", "near_dept", "buyer_wins", 
            "closest_year", "total"]
 
 TEXT = ["smax", "scen", "ssoft", "z", "zc", "bg", "fbg", "logn"]
+CHEAP = ["smax", "scen", "ssoft", "z", "zc", "bg"]
 TRADE = TEXT + ["sh4", "sh3", "vague"]
 ORDER = TRADE + ["dep_n", "dep_s", "reg_n", "reg_s", "buy_n", "buy_s", "km_mean", "km_min"]
 BIDS_HISTORY = {"h_b": ["b"], "h_c": ["c"], "h_dc": ["d", "c"], "h_d": ["d"], "h_bc": ["b", "c"]}
@@ -67,10 +72,15 @@ def _dept_km(depts) -> np.ndarray:
     return np.nan_to_num(2 * 6371 * np.arcsin(np.sqrt(np.clip(h, 0, 1))), nan=FAR).astype("float32")
 
 
-class FirmHistory:
-    """What the features need from the contracts public before a day."""
+def _rows(V: torch.Tensor, ids) -> torch.Tensor:
+    """Vectors of the given title ids, in single precision."""
+    return V[torch.as_tensor(np.asarray(ids), device=V.device)].float()
 
-    def __init__(self, eng, H: pd.DataFrame, background: np.ndarray):
+
+class FirmHistory:
+    """What the features need from the contracts public before a day. V: vectors of the titles by trade."""
+
+    def __init__(self, eng, V: torch.Tensor, H: pd.DataFrame, background: np.ndarray):
         self.eng, self.nf = eng, int(eng.df["f"].max()) + 1
         H = H.sort_values("f", kind="stable")
         self.H, f = H, H["f"].values
@@ -79,7 +89,7 @@ class FirmHistory:
         self.slot = np.full(self.nf, -1)
         self.slot[self.firms] = np.arange(len(self.firms))
         dev = eng.dev
-        self.Eh = eng.E[torch.as_tensor(H["title_id"].values, device=dev)].float()
+        self.Eh = _rows(V, H["title_id"].values)
         C = torch.zeros((self.nf, self.Eh.shape[1]), device=dev).index_add_(0, torch.as_tensor(f, device=dev), self.Eh)
         self.C = C / C.norm(dim=1, keepdim=True).clamp_min(1e-6)
         self.BG = torch.as_tensor(background, device=dev).float()
@@ -197,7 +207,7 @@ def bids_features(eng, H: pd.DataFrame, L: pd.DataFrame, El: torch.Tensor, basis
             [name, name + "_n"]].values
     X["proc"] = _proc_kind(L["proc"])
     X["cpv"] = pd.to_numeric(L["cpv"].fillna("").astype(str).str[:4], errors="coerce").fillna(0).values
-    Eh = eng.E[torch.as_tensor(H["title_id"].values, device=eng.dev)].float()
+    Eh = _rows(eng.E, H["title_id"])
     ih, near = torch.as_tensor(inv.values, dtype=torch.float32, device=eng.dev), []
     for s in range(0, len(El), 512):
         v, i = (El[s:s + 512] @ Eh.T).topk(50, dim=1)
@@ -234,44 +244,61 @@ def latest_notices(lots: pd.DataFrame) -> np.ndarray:
     return np.sort(k.sort_values(["p", "i"], kind="stable").drop_duplicates(["b", "t", "l"], keep="last").index.values)
 
 
+def _candidates(hist: FirmHistory, El: torch.Tensor, L: pd.DataFrame, firms: np.ndarray, k: int, cheap: np.ndarray):
+    """The k lots of the area of each firm with the best cheap score (a linear model on the similarities).
+    Returns (lot positions, firm codes, similarity features)."""
+    d = np.minimum(L["d"].values, len(hist.km) - 1)
+    bg = El @ hist.BG.T
+    mean, std = bg.mean(1).cpu().numpy(), bg.std(1).cpu().numpy()
+    slot, log_n, cb = hist.slot[firms], np.log(np.maximum(hist.n[firms], 1)), hist.cb[firms]
+    C = hist.C[torch.as_tensor(firms, device=El.device)]
+    rows = np.arange(len(firms))[:, None]
+    top_s = np.empty((len(firms), 0), "float32")
+    top_l, sims = np.empty((len(firms), 0), "int32"), np.empty((len(firms), 0, 3), "float32")
+    for s in range(0, len(El) if len(firms) else 0, BATCH):
+        best, soft = _segments(El[s:s + BATCH] @ hist.Eh.T, hist)
+        best, cen = best[:, slot], (El[s:s + BATCH] @ C.T).cpu().numpy()
+        soft = np.log(soft[:, slot] + 1e-9 * hist.n[firms]) - log_n
+        m, sd = mean[s:s + BATCH, None], std[s:s + BATCH, None]
+        score = (cheap[0] * best + cheap[1] * cen + cheap[2] * soft + cheap[3] * (best - m) / sd + cheap[4] * (cen - cb)
+                 + cheap[5] * m).astype("float32")
+        score = np.where(hist.km_min[np.ix_(firms, d[s:s + BATCH])].T <= AREA_KM, score, -np.inf).T
+        new_l = np.broadcast_to(np.arange(s, s + score.shape[1], dtype="int32"), score.shape)
+        top_s, top_l = np.concatenate([top_s, score], 1), np.concatenate([top_l, new_l], 1)
+        sims = np.concatenate([sims, np.stack([best.T, cen.T, soft.T], 2).astype("float32")], 1)
+        if top_s.shape[1] > k:
+            pick = np.argpartition(-top_s, k - 1, axis=1)[:, :k]
+            top_s, top_l, sims = top_s[rows, pick], top_l[rows, pick], sims[rows, pick]
+    i, j = np.nonzero(np.isfinite(top_s))
+    return top_l[i, j].astype("int64"), firms[i], sims[i, j]
+
+
 def match_lots(eng, T: pd.DataFrame, lots: pd.DataFrame, today) -> pd.DataFrame:
     """Open lots of the trade of each firm, best first (see CONTRACT.md for the columns)."""
     today, basis = pd.Timestamp(today), _basis()
-    hist = FirmHistory(eng, eng.df[eng.df["known"] < today], basis["background"])
+    texts = eng.titles["title"]
+    V = torch.from_numpy(trade_text.title_vectors(eng.data_dir, texts.iloc[:eng.n_history_titles].tolist())).to(eng.dev)
+    hist = FirmHistory(eng, V, eng.df[eng.df["known"] < today], basis["background"])
     keep = latest_notices(lots.reset_index(drop=True))
     L = T[["tid", "b", "d", "r", "c", "title_id"]].reset_index(drop=True)
     L["cpv"], L["proc"] = lots["cpv"].values, lots["proc"].values
     L = L.iloc[keep].reset_index(drop=True)
-    El = eng.E[torch.as_tensor(L["title_id"].values, device=eng.dev)].float()
+    El = torch.from_numpy(trade_text.embed(texts.iloc[L["title_id"].values].tolist(), eng.data_dir)).to(eng.dev)
 
-    # Shortlist per firm: the SHORTLIST lots of its area with the best cheap score (similarity above the usual one)
-    d = np.minimum(L["d"].values, len(hist.km) - 1)
-    firms, cols = hist.firms, []
-    bg = El @ hist.BG.T
-    mean, std = bg.mean(1).cpu().numpy(), bg.std(1).cpu().numpy()
-    top_s = np.full((len(firms), SHORTLIST), -np.inf, "float32")
-    top_l = np.full((len(firms), SHORTLIST), -1, "int32")
-    sims = np.zeros((len(firms), SHORTLIST, 3), "float32")
-    for s in range(0, len(El), BATCH):
-        best, soft = _segments(El[s:s + BATCH] @ hist.Eh.T, hist)
-        cen = (El[s:s + BATCH] @ hist.C[torch.as_tensor(firms, device=eng.dev)].T).cpu().numpy()
-        near = hist.km_min[np.ix_(firms, d[s:s + BATCH])].T <= AREA_KM
-        cheap = np.where(near, (best - mean[s:s + BATCH, None]) / std[s:s + BATCH, None], -np.inf).T
-        allv = np.concatenate([top_s, cheap], 1)
-        pick = np.argpartition(-allv, SHORTLIST - 1, axis=1)[:, :SHORTLIST]
-        rows = np.arange(len(firms))[:, None]
-        new = np.stack([best.T, cen.T, soft.T], 2)
-        sims = np.concatenate([sims, new], 1)[rows, pick]
-        top_l = np.concatenate([top_l, np.broadcast_to(np.arange(s, s + new.shape[1], dtype="int32"),
-                                                       (len(firms), new.shape[1]))], 1)[rows, pick]
-        top_s = allv[rows, pick]
-    fi, sl = np.nonzero(np.isfinite(top_s))
-    lot, firm, sims = top_l[fi, sl], firms[fi], sims[fi, sl]
-    sims[:, 2] = np.log(sims[:, 2] / np.maximum(hist.n[firm], 1) + 1e-9)
-    X = add_facts(hist, _text_frame(hist, El, lot, firm, sims), L, lot, firm)
-    trade = _load("affinity_trade.txt").predict(X[TRADE])
-    ok = trade >= MIN_TRADE
-    X, lot, firm, trade = X[ok], lot[ok], firm[ok], trade[ok]
+    # Two passes: every lot of the area for the large firms, a shortlist for the others
+    big = hist.n[hist.firms] >= BIG_FIRM
+    parts = [_candidates(hist, El, L, hist.firms[big], len(L), basis["cheap"]),
+             _candidates(hist, El, L, hist.firms[~big], min(SHORTLIST, len(L)), basis["cheap"])]
+    trade_model, kept = _load("affinity_trade.txt"), []
+    for lot, firm, sims in parts:
+        for s in range(0, len(lot), CHUNK):
+            i, j = lot[s:s + CHUNK], firm[s:s + CHUNK]
+            X = add_facts(hist, _text_frame(hist, El, i, j, sims[s:s + CHUNK]), L, i, j)
+            score = trade_model.predict(X[TRADE])
+            ok = score >= MIN_TRADE
+            kept.append((X[ok], i[ok], j[ok], score[ok]))
+    X = pd.concat([k[0] for k in kept], ignore_index=True)
+    lot, firm, trade = (np.concatenate([k[c] for k in kept]) for c in (1, 2, 3))
     order = _load("affinity_order.txt").predict(X[ORDER])
 
     M = pd.DataFrame({"f": firm, "lot": lot, "trade": trade, "order": order})
@@ -280,8 +307,9 @@ def match_lots(eng, T: pd.DataFrame, lots: pd.DataFrame, today) -> pd.DataFrame:
     M = M[M.groupby("f").cumcount() < MAX_LOTS].reset_index(drop=True)
 
     past = eng.df[eng.df["known"] < today].assign(N=with_bids(eng.df[eng.df["known"] < today]))
-    bids = _load("bids.txt").predict(bids_features(eng, past[past["N"].notna()], L, El, basis))
-    f, li = M["f"].values, M["lot"].values
+    Xb = bids_features(eng, past[past["N"].notna()], L, _rows(eng.E, L["title_id"]), basis)
+    bids = _load("bids.txt").predict(Xb)
+    f, li, d = M["f"].values, M["lot"].values, np.minimum(L["d"].values, len(hist.km) - 1)
     M["tid"], M["bids"] = L["tid"].values[li], np.maximum(bids[li], 1.0)
     M["dept_wins"] = hist.dept_wins[f, d[li]].astype(int)
     near = hist.near[f, d[li]]
@@ -316,19 +344,15 @@ def _quarter(eng, q: str):
     return df[df["known"] < start], T.reset_index(drop=True)
 
 
-def _lots_emb(eng, T: pd.DataFrame) -> torch.Tensor:
-    return eng.E[torch.as_tensor(T["title_id"].values, device=eng.dev)].float()
-
-
-def _pairs(eng, q: str, basis: dict, rng):
+def _pairs(eng, V, q: str, basis: dict, rng):
     """Balanced pairs of a quarter: the lots won by firms already seen, and for each a random lot of the region."""
     H, T = _quarter(eng, q)
-    hist, pos = FirmHistory(eng, H, basis["background"]), np.flatnonzero(np.isin(T["f"].values, H["f"].unique()))
+    hist, pos = FirmHistory(eng, V, H, basis["background"]), np.flatnonzero(np.isin(T["f"].values, H["f"].unique()))
     by_region = T.groupby("r").indices
     neg = np.array([rng.choice(by_region[r]) for r in T["r"].values[pos]])
     ok = T["f"].values[neg] != T["f"].values[pos]
     lot, firm = np.concatenate([pos, neg[ok]]), np.concatenate([T["f"].values[pos], T["f"].values[pos][ok]])
-    X = add_facts(hist, text_features(hist, _lots_emb(eng, T), lot, firm), T, lot, firm)
+    X = add_facts(hist, text_features(hist, _rows(V, T["title_id"]), lot, firm), T, lot, firm)
     return X, np.r_[np.ones(len(pos)), np.zeros(ok.sum())], T, hist
 
 
@@ -337,7 +361,8 @@ def _bids_rows(eng, q: str, basis: dict):
     start = pd.Timestamp(q)
     end = start + pd.DateOffset(months=3)
     T = df[df["N"].notna() & (df["date"] >= start) & (df["date"] < end)].reset_index(drop=True)
-    return bids_features(eng, df[df["N"].notna() & (df["known"] < start)], T, _lots_emb(eng, T), basis), T["N"].values
+    H = df[df["N"].notna() & (df["known"] < start)]
+    return bids_features(eng, H, T, _rows(eng.E, T["title_id"]), basis), T["N"].values
 
 
 def _auc(y, p) -> float:
@@ -346,13 +371,13 @@ def _auc(y, p) -> float:
     return float((r[y == 1].sum() - n1 * (n1 + 1) / 2) / (n1 * (len(y) - n1)))
 
 
-def evaluate(eng, quarters, basis, n_lists: int = 4000) -> dict:
+def evaluate(eng, V, quarters, basis, n_lists: int = 4000) -> dict:
     """AUC, calibration, and the share of won lots among the 10 first lots of their region and month."""
     trade, order, bids = _load("affinity_trade.txt"), _load("affinity_order.txt"), _load("bids.txt")
     P, Y, hits, small, nhat, n = [], [], [], [], [], []
     for q in quarters:
         rng = np.random.default_rng(1)
-        X, y, T, hist = _pairs(eng, q, basis, rng)
+        X, y, T, hist = _pairs(eng, V, q, basis, rng)
         P.append(trade.predict(X[TRADE]))
         Y.append(y)
         T["mo"] = T["date"].dt.month
@@ -361,7 +386,7 @@ def evaluate(eng, quarters, basis, n_lists: int = 4000) -> dict:
         pool = [g[(T["r"].values[i], T["mo"].values[i])] for i in pos]
         qid, lot = np.repeat(np.arange(len(pos)), [len(a) for a in pool]), np.concatenate(pool)
         firm = T["f"].values[pos][qid]
-        R = add_facts(hist, text_features(hist, _lots_emb(eng, T), lot, firm), T, lot, firm)
+        R = add_facts(hist, text_features(hist, _rows(V, T["title_id"]), lot, firm), T, lot, firm)
         rank = pd.Series(order.predict(R[ORDER])).groupby(qid).rank(ascending=False).values
         hits.append(rank[lot == pos[qid]] <= 10)
         small.append(hist.n[T["f"].values[pos]] <= 20)
@@ -380,20 +405,32 @@ def evaluate(eng, quarters, basis, n_lists: int = 4000) -> dict:
                                  "real": round(float((dec == k).sum() / n[dec == k].sum()), 3)} for k in range(5)]}
 
 
-def train(eng) -> None:
+def _cheap_weights(X: pd.DataFrame, y: np.ndarray) -> np.ndarray:
+    """Weights of the linear score of the shortlist. The features that only depend on the firm are fitted too, then
+    left out: they do not change the order of the lots of a firm."""
+    from sklearn.linear_model import LogisticRegression
+    cols = CHEAP + ["fbg", "logn"]
+    std = X[cols].std().values
+    fit = LogisticRegression(max_iter=1000).fit(X[cols] / std, y)
+    return (fit.coef_[0] / std)[:len(CHEAP)]
+
+
+def train(eng, V) -> None:
     import lightgbm as lgb
     rng = np.random.default_rng(0)
     ids = rng.choice(len(eng.titles), 30_000, replace=False)
-    S = eng.E[torch.as_tensor(np.sort(ids), device=eng.dev)].float()
+    S = _rows(eng.E, np.sort(ids))
     mean = S.mean(0)
     axes = torch.linalg.eigh((S - mean).T @ (S - mean))[1][:, -64:]
-    basis = {"background": S[torch.randperm(len(S), generator=torch.Generator().manual_seed(0))[:1000]].cpu().numpy(),
+    basis = {"background": _rows(V, ids[:1000]).cpu().numpy(),
              "mean": mean.cpu().numpy(), "axes": axes.cpu().numpy()}
-    np.savez_compressed(MODELS_DIR / "affinity_basis.npz", **{k: v.astype("float16") for k, v in basis.items()})
-    basis = _basis()
-    parts = [_pairs(eng, q, basis, rng)[:2] for q in AFFINITY_TRAIN_Q]
+    parts = [_pairs(eng, V, q, basis, rng)[:2] for q in AFFINITY_TRAIN_Q]
     X, y = pd.concat([p[0] for p in parts]), np.concatenate([p[1] for p in parts])
-    Xs, ys = _pairs(eng, AFFINITY_STOP_Q, basis, rng)[:2]
+    basis["cheap"] = _cheap_weights(X, y)
+    np.savez_compressed(MODELS_DIR / "affinity_basis.npz",
+                        **{k: v.astype("float32" if k == "cheap" else "float16") for k, v in basis.items()})
+    basis = _basis()
+    Xs, ys = _pairs(eng, V, AFFINITY_STOP_Q, basis, rng)[:2]
     common = dict(num_leaves=31, min_data_in_leaf=200, verbose=-1, num_threads=12, seed=0, deterministic=True)
     for name, cols in (("affinity_trade.txt", TRADE), ("affinity_order.txt", ORDER)):
         m = lgb.train(dict(objective="binary", learning_rate=.05, **common), lgb.Dataset(X[cols], y), 1500,
@@ -419,13 +456,14 @@ def main() -> None:
     t0 = time.monotonic()
     eng = Engine(args.data_dir)
     eng.df["N"] = with_bids(eng.df)
+    V = torch.from_numpy(trade_text.title_vectors(args.data_dir, eng.titles["title"].tolist())).to(eng.dev)
     path = MODELS_DIR / "affinity_metrics.json"
     res = json.loads(path.read_text()) if path.exists() else {}
     if args.train:
-        train(eng)
-        res = {"val": evaluate(eng, VALID_Q, _basis())}
+        train(eng, V)
+        res = {"val": evaluate(eng, V, VALID_Q, _basis())}
     if args.test:
-        res["test"] = evaluate(eng, TEST_Q, _basis())
+        res["test"] = evaluate(eng, V, TEST_Q, _basis())
     path.write_text(json.dumps(res, indent=1) + "\n")
     print(json.dumps(res, indent=1), f"\n{time.monotonic() - t0:.0f}s")
 

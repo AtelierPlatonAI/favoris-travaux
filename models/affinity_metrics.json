@@ -1,73 +1,145 @@
 {
  "val": {
-  "trade_auc": 0.8827,
+  "trade_auc": 0.9316,
   "trade_calibration": [
    {
     "bin": "(0.0, 0.1]",
-    "announced": 0.057,
-    "real": 0.051,
-    "n": 7015
+    "announced": 0.027,
+    "real": 0.025,
+    "n": 13969
    },
    {
     "bin": "(0.1, 0.3]",
-    "announced": 0.194,
-    "real": 0.192,
-    "n": 11327
+    "announced": 0.189,
+    "real": 0.184,
+    "n": 5192
    },
    {
     "bin": "(0.3, 0.5]",
-    "announced": 0.392,
-    "real": 0.392,
-    "n": 6700
+    "announced": 0.402,
+    "real": 0.404,
+    "n": 4202
    },
    {
     "bin": "(0.5, 0.7]",
-    "announced": 0.601,
-    "real": 0.587,
-    "n": 5660
+    "announced": 0.602,
+    "real": 0.604,
+    "n": 4747
    },
    {
     "bin": "(0.7, 0.8]",
-    "announced": 0.753,
-    "real": 0.732,
-    "n": 3517
+    "announced": 0.752,
+    "real": 0.745,
+    "n": 3084
    },
    {
     "bin": "(0.8, 0.9]",
-    "announced": 0.855,
-    "real": 0.859,
-    "n": 5520
+    "announced": 0.856,
+    "real": 0.853,
+    "n": 5267
    },
    {
     "bin": "(0.9, 1.0]",
-    "announced": 0.951,
-    "real": 0.95,
-    "n": 9160
+    "announced": 0.954,
+    "real": 0.951,
+    "n": 12438
    }
   ],
-  "top10": 0.4853,
-  "top10_small_firms": 0.4993,
+  "top10": 0.5877,
+  "top10_small_firms": 0.6206,
   "lists": 4000,
   "win_rate_if_bid": [
    {
-    "announced": 0.338,
-    "real": 0.351
+    "announced": 0.334,
+    "real": 0.349
    },
    {
-    "announced": 0.283,
-    "real": 0.295
+    "announced": 0.281,
+    "real": 0.297
    },
    {
     "announced": 0.255,
-    "real": 0.263
+    "real": 0.262
    },
    {
     "announced": 0.229,
-    "real": 0.24
+    "real": 0.242
    },
    {
-    "announced": 0.186,
-    "real": 0.195
+    "announced": 0.187,
+    "real": 0.194
+   }
+  ]
+ },
+ "test": {
+  "trade_auc": 0.9381,
+  "trade_calibration": [
+   {
+    "bin": "(0.0, 0.1]",
+    "announced": 0.026,
+    "real": 0.021,
+    "n": 36157
+   },
+   {
+    "bin": "(0.1, 0.3]",
+    "announced": 0.188,
+    "real": 0.172,
+    "n": 12457
+   },
+   {
+    "bin": "(0.3, 0.5]",
+    "announced": 0.402,
+    "real": 0.383,
+    "n": 9743
+   },
+   {
+    "bin": "(0.5, 0.7]",
+    "announced": 0.603,
+    "real": 0.598,
+    "n": 11739
+   },
+   {
+    "bin": "(0.7, 0.8]",
+    "announced": 0.752,
+    "real": 0.756,
+    "n": 7543
+   },
+   {
+    "bin": "(0.8, 0.9]",
+    "announced": 0.857,
+    "real": 0.854,
+    "n": 13276
+   },
+   {
+    "bin": "(0.9, 1.0]",
+    "announced": 0.955,
+    "real": 0.952,
+    "n": 32934
+   }
+  ],
+  "top10": 0.6627,
+  "top10_small_firms": 0.6861,
+  "lists": 4000,
+  "win_rate_if_bid": [
+   {
+    "announced": 0.325,
+    "real": 0.32
+   },
+   {
+    "announced": 0.273,
+    "real": 0.266
+   },
+   {
+    "announced": 0.246,
+    "real": 0.241
+   },
+   {
+    "announced": 0.22,
+    "real": 0.219
+   },
+   {
+    "announced": 0.178,
+    "real": 0.184
    }
   ]
  }

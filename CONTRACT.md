@@ -234,7 +234,7 @@ Co-contractors that never won as main contractor get no file. Individual entrepr
   min(you, them) descending; `markets`: at most 2 shared cells, same order; `you`/`them` are wins in the window.
   `ahead_open`: open lots where B is ranked above A, both in their top 10. `example`: B's latest win in the window
   with one of the shared buyers (null when none). Empty list when A has fewer than 3 wins in the window.
-- Files are compact JSON. Total size of `firm/` must stay under 300 MB.
+- Files are compact JSON. Total size of `firm/` must stay under 400 MB.
 
 ### Pipeline
 
@@ -261,9 +261,12 @@ trade. This section wins over "Firm pages" above wherever they differ.
 
 - `trade` (0..1, shown): how much the lot looks like the contracts the firm wins. Binary LightGBM, a lot the firm won
   against a random lot of the same region and quarter (one for one), text and CPV features only. It is NOT a chance of winning.
+  The titles are compared with `trade_text`: e5 fine-tuned on the titles won by the same firm (`research/finetune_trade.py`).
 - order (never written, never shown): the same classifier with area, distance and buyer features. It only sorts the lots.
 - `bids`: expected number of bids of the lot (LightGBM, Poisson). The page shows "1 chance sur round(bids)" if the firm bids.
 - Area of a firm: departments at most 100 km (prefecture to prefecture) from a department where it won, its own included.
+- Every lot of its area is scored for a firm with `affinity.BIG_FIRM` contracts or more, a shortlist of `affinity.SHORTLIST`
+  lots for the others.
 - A corrected notice (same buyer, same title, same lot title) replaces the earlier one: the last published is kept.
 
 `firm/<siren>.json`: `open` keeps only `candidate`, `top10`, `top1` (`open.lots` is removed). New key:
@@ -293,3 +296,6 @@ def match_lots(eng, T, lots, today) -> pd.DataFrame
     # closest_title_id (-1 when none), closest_year, total (match.total of the firm, repeated)
 ```
 The SHAP step of `firms.py` (drivers, facts, families) and the evidence of the firm lots are removed with `open.lots`.
+
+Release assets used by `trade_text`: `e5-trade.tar` (the model), `title_emb_trade.npy` and `title_emb_trade.json` (vectors of
+`titles.parquet`, extended by the weekly workflow).

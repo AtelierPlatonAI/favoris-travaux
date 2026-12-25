@@ -41,7 +41,8 @@ jobs:
       - name: Check the data files
         # A missing file would silently restart the archive or the caches from nothing
         run: |
-          for f in works.parquet titles.parquet title_emb.npy names.json predictions.parquet buyers.parquet; do
+          for f in works.parquet titles.parquet title_emb.npy title_emb_trade.npy title_emb_trade.json e5-trade.tar \
+                   names.json predictions.parquet buyers.parquet; do
             test -s "data/$f" || { echo "missing data/$f"; exit 1; }
           done
       - name: Favorites for the open tenders

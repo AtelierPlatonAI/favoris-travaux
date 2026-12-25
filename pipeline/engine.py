@@ -37,11 +37,12 @@ def add_rank(frame, by, sort_cols, asc, name):
 
 class Engine:
     def __init__(self, data_dir: Path = DATA_DIR, device: str | None = None):
-        data_dir = Path(data_dir)
+        data_dir = self.data_dir = Path(data_dir)
         self.dev = device or ("cuda" if torch.cuda.is_available() else "cpu")
         self.rng = np.random.default_rng(0)
         df = pd.read_parquet(data_dir / "works.parquet")
         self.titles = pd.read_parquet(data_dir / "titles.parquet")
+        self.n_history_titles = len(self.titles)   # the titles registered later are the ones of the queries
         E = torch.from_numpy(np.load(data_dir / "title_emb.npy")).to(self.dev)
         self.E = E.float() if self.dev == "cpu" else E
         self.vec = TfidfVectorizer(strip_accents="unicode", lowercase=True, ngram_range=(1, 2), min_df=2,
