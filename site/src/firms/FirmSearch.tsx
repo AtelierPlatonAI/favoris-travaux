@@ -116,7 +116,7 @@ function ResultRow({ f }: { f: FirmIndexEntry }) {
       <span className="fr-meta">
         {dept && <span>{dept}</span>}
         <span className="num">{copy.firms.wins(f.wins)}</span>
-        {f.top10 > 0 && <span className="num fr-open">{copy.firms.top10(f.top10)}</span>}
+        {f.match > 0 && <span className="num fr-open">{copy.firms.match(f.match)}</span>}
         {!f.name && <span className="num">SIREN {sirenLabel(f.siren)}</span>}
       </span>
       <span className="fr-arrow" aria-hidden="true">

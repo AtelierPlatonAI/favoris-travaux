@@ -202,7 +202,7 @@ Cibles tactiles de 44 px. Menu : les trois liens restent visibles, le bouton ate
 ## Pages entreprise (ajout du 2026-12-21)
 
 Même identité, mêmes jetons, mêmes composants. Rien de nouveau dans la palette. Le site se retourne : au lieu de
-« qui est favori pour cet appel d'offres », la page répond à « où cette entreprise est-elle bien placée, et contre qui ».
+« qui est favori pour cet appel d'offres », la page répond à « quels lots ouverts sont dans le métier de cette entreprise, et contre qui ».
 Lecteur type : le dirigeant d'une PME qui arrive de LinkedIn et tape le nom de sa boîte.
 
 ### Navigation
@@ -216,7 +216,7 @@ soulignement au repos, soulignement fin et couleur bleu au survol. Une entrepris
 Où votre entreprise est-elle                    chapeau (2 phrases)
 bien placée ?   (« bien placée » souligné jaune)
 [ Nom de l'entreprise ou SIREN                                   ]   champ feuille, grand, comme l'accueil
-résultats (20 au plus) : NOM  ·  département  ·  2 412 marchés  ·  37 lots ouverts dans ses 10 premiers  →
+résultats (20 au plus) : NOM  ·  département  ·  2 412 marchés  ·  37 lots ouverts dans son métier  →
 PREMIÈRES FAVORITES AUJOURD'HUI (cote)
 table de 12 lignes : rang, nom, département, nombre de lots où elle est première, petite barre bleue
 ```
@@ -230,7 +230,7 @@ table de 12 lignes : rang, nom, département, nombre de lots où elle est premi�
 ENTREPRISE · SIREN 329 338 883 · RHÔNE (69)                                 cote, encre douce
 COLAS FRANCE                                                                 h1, voir ci-dessous
 chapeau : « 2 412 marchés publics de travaux gagnés depuis 2018, dont 610 ces deux dernières années.
-Parmi les 10 favoris de 37 lots ouverts aujourd'hui. »  (« 37 lots ouverts » souligné jaune)
+37 lots ouverts aujourd'hui correspondent à son métier. »  (« 37 » souligné jaune)
 
 +----------------------------------- planche -------------------------------------+
 | NOMENCLATURE                          |                                          |
@@ -241,9 +241,10 @@ Parmi les 10 favoris de 37 lots ouverts aujourd'hui. »  (« 37 lots ouverts » 
 | DESSIN Marchés gagnés par département | MARCHÉS 2 412 | DÉPARTEMENTS 64 | PREMIER 2018 | DERNIER 30 nov. 2026 |
 +---------------------------------------------------------------------------------+
 
-Ses meilleures chances en ce moment                                          titre de section
-Les 10 lots ouverts où elle est le mieux placée, sur 128 où elle figure dans notre liste.
-[ fiche chance ] x 5, puis « Voir les 5 autres »
+Les lots ouverts dans son métier                                             titre de section
+37 lots ouverts autour de ses départements ressemblent aux marchés qu'elle gagne. Voici les 15 premiers. ..
+[ fiche lot ] x 5, puis « Voir les 10 autres »
+note : ce que disent les deux chiffres
 
 Ses principaux concurrents                                                   titre de section
 phrase d'explication
@@ -265,24 +266,22 @@ encadré feuille : ce que le site sait d'elle (limites) + bouton encre atelier-p
   la rampe de l'accueil (plus il y a de marchés, plus c'est clair), aucun marché : contour seul. Survol : nom et
   nombre de marchés ; pas de clic. La nomenclature (10 premiers départements, petite barre) est la version lisible
   au clavier et au lecteur d'écran.
-- **Fiche chance** (feuille, filet 1 px, rayon 3 px) :
+- **Fiche lot** (feuille, filet 1 px, rayon 3 px ; version du 2026-12-25, remplace la fiche chance et sa barre segmentée) :
   ```
-  | NORD (59) · LOT 02 · DATE LIMITE 12 JANV.                         2e FAVORI |  cote ; date à moins de 3 jours : pastille jaune
-  | Remplacement de la toiture du groupe scolaire  (lien vers #/ao/<id>)   21 %  |  graisse 600 ; pourcentage graisse 650
-  | Couverture bac acier · VILLE DE X                                     [====] |  encre douce ; barre de l'accueil, même échelle
+  | NORD (59) · LOT 02 · DATE LIMITE 12 JANV.                         SON MÉTIER |  cote ; date à moins de 3 jours : pastille jaune
+  | Remplacement de la toiture du groupe scolaire  (lien vers #/ao/<id>)   88 %  |  graisse 600 ; pourcentage graisse 650, 1.75rem
+  | Couverture bac acier · VILLE DE X                                  [======-] |  encre douce ; barre pleine à 100 %
   |------------------------------------------------------------------------------|
-  | CE QUI LA PLACE ICI   [=========== |====== |== ]                            |  barre segmentée 8 px
-  | ■ Intitulés proches   3 marchés aux intitulés proches dans le département     |
-  |   Déjà gagné : « Réfection de la couverture de l'école » (2025)              |  Newsreader italique
-  | ■ Acheteur            4 marchés chez cet acheteur, le dernier en 2025         |
-  | Devant : EIFFAGE ROUTE NORD EST, 24 %                                        |  encre douce, nom en lien
+  | Si elle répond   environ 1 chance sur 5   5 offres attendues en moyenne       |  1.25rem graisse 650, puis encre douce
+  | Secteur          11 marchés gagnés dans le département                        |  encre douce
+  | Acheteur         7 marchés gagnés chez cet acheteur, le dernier en 2024       |  seulement si elle y a gagné
+  | Déjà gagné       « Réfection de la couverture de l'école » (2025)             |  Newsreader italique
   ```
-  La barre segmentée montre `drivers` : un segment par famille, longueur = part, 2 px de feuille entre deux segments.
-  Couleurs fixes pour toute la page, prises dans la rampe de la carte : `text` bleu `#10428E`, `buyer` `#2C5AA6`,
-  `local` `#5681C4`, `profile` `#8CACDE`. Chaque ligne de raison commence par un carré de 10 px de la couleur de sa
-  famille et suit l'ordre de la barre. Le mot de la famille en graisse 600, la phrase en encre douce. Pas de raison
-  inventée : une famille sans phrase possible (faits nuls) garde son segment mais pas de ligne. Sans `drivers`, pas de
-  barre, les raisons s'affichent dans l'ordre texte, acheteur, local, profil.
+  Deux chiffres, dans cet ordre : « Son métier » (ressemblance, à droite, avec sa barre) et « Si elle répond » (première
+  ligne des repères, plus grande que les autres). Ils ne se mélangent jamais : pas de pourcentage sur le deuxième, pas
+  de barre. Libellés des repères en graisse 600 dans une colonne de 8.5rem. L'ordre des fiches est celui du fichier,
+  jamais un tri par « Son métier » ; un lot clos passe en fin de liste. Un point de séparation ne reste jamais seul en
+  bout de ligne. Sous la liste, la note de `COPY.md` en encre douce.
 - **Carte de concurrent** (feuille, filet 1 px) : « CONCURRENT 1 » en cote, le nom (lien, graisse 600), à droite
   « Terrain commun » en cote et le pourcentage, dessous une barre fine (même composant, échelle : le plus fort
   concurrent de la page = barre pleine). Puis 2 à 3 lignes d'encre douce (acheteurs communs, métiers communs,
@@ -292,7 +291,8 @@ encadré feuille : ce que le site sait d'elle (limites) + bouton encre atelier-p
   petite barre de part.
 - Entreprise non diffusible : titre « Entreprise non diffusible », la phrase de COPY.md sous le chapeau, le reste
   identique. SIREN inconnu : page d'erreur écrite, lien vers la recherche.
-- Animation : aucune, sauf l'apparition des barres de la fiche chance (0.4 s, une fois), rien si
+- Animation : aucune, sauf l'apparition de la barre de la fiche lot (0.4 s, une fois), rien si
   `prefers-reduced-motion`.
-- Mobile 360 px : la carte puis la nomenclature, fiche chance en une colonne (pourcentage sous le titre), cartes de
-  concurrents empilées, années défilables à l'horizontale si besoin.
+- Mobile 360 px : la carte puis la nomenclature, fiche lot en une colonne (« Son métier » et sa barre sous le titre,
+  libellé des repères au-dessus de leur valeur), cartes de concurrents empilées, années défilables à l'horizontale si
+  besoin.

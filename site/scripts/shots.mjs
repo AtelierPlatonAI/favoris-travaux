@@ -35,7 +35,7 @@ let noOpenFirm = null;
 for (const name of readdirSync(firmDir)) {
   const f = JSON.parse(readFileSync(resolve(firmDir, name), 'utf8'));
   if (f.hidden && !hiddenFirm) hiddenFirm = f.siren;
-  if (!f.hidden && f.open.lots.length === 0 && f.competitors.length > 0 && f.profile.wins >= 20 && !noOpenFirm) noOpenFirm = f.siren;
+  if (!f.hidden && !f.match?.total && f.competitors.length > 0 && f.profile.wins >= 20 && !noOpenFirm) noOpenFirm = f.siren;
   if (hiddenFirm && noOpenFirm) break;
 }
 // A word of the biggest firm's name, to type in the search.

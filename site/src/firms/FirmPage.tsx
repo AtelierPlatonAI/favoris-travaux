@@ -3,22 +3,22 @@ import { copy, SITE_NAME } from '../lib/copy';
 import { loadFirm, NotFoundError, useLoad } from '../lib/data';
 import { day, deptLabel, int, isPast, NBSP, plural } from '../lib/format';
 import { href } from '../lib/router';
-import type { FirmFile, Meta } from '../lib/types';
+import type { FirmFile, MatchLot, Meta } from '../lib/types';
 import { Planche } from '../components/Planche';
 import { LoadError, Loading } from '../components/Status';
 import { ATELIER_URL } from '../components/Header';
 import { FranceMap, MAP_NAMES, makeClasses } from '../home/FranceMap';
 import { Legend } from '../home/Home';
-import { ChanceCard } from './Chance';
+import { MatchCard } from './Match';
 import { Competitors } from './Competitors';
 import { History } from './History';
 
-const CHANCES_SHOWN = 5;
+const LOTS_SHOWN = 5;
 const NOMENCLATURE_SHORT = 10;
 
 const titleOf = (f: FirmFile): string => (f.hidden ? copy.firm.hiddenTitle : f.name || copy.firm.noName(f.siren));
 
-// #/entreprise/<siren>: where this firm is well placed today, against whom, and what it has won.
+// #/entreprise/<siren>: the open lots of this firm's trade, its competitors, and what it has won.
 export function FirmPage({ siren, meta }: { siren: string; meta: Meta | null }) {
   const file = useLoad(`firm/${siren}`, () => loadFirm(siren));
 
@@ -64,7 +64,6 @@ function Firm({ f, meta }: { f: FirmFile; meta: Meta | null }) {
   const p = f.profile;
   const main = p.main_dept;
   const runYear = Number((f.generated_at || meta?.generated_at || new Date().toISOString()).slice(0, 4));
-  const open = copy.firm.ledeOpen(f.open.top10);
 
   return (
     <article className="firm-page" aria-labelledby="titre">
@@ -79,11 +78,9 @@ function Firm({ f, meta }: { f: FirmFile; meta: Meta | null }) {
         </h1>
         <p className="lede firm-lede">
           {copy.firm.lede(p.wins, p.wins_24m)}{' '}
-          {f.open.top10 > 0 ? (
+          {f.match.total > 0 ? (
             <>
-              {open.before}
-              <span className="mark">{open.mark}</span>
-              {open.after}
+              <span className="mark">{int(f.match.total)}</span> {copy.firm.ledeMatch(f.match.total)}
             </>
           ) : (
             copy.firm.ledeNone
@@ -96,16 +93,16 @@ function Firm({ f, meta }: { f: FirmFile; meta: Meta | null }) {
         <Footprint f={f} />
       </div>
 
-      <section className="wrap firm-section" aria-labelledby="s-chances">
+      <section className="wrap firm-section" aria-labelledby="s-match">
         <div className="firm-section-head">
-          <h2 id="s-chances" className="title">
-            {copy.firm.chances.title}
+          <h2 id="s-match" className="title">
+            {copy.firm.match.title}
           </h2>
-          {f.open.lots.length > 0 && (
-            <p className="firm-section-sub">{copy.firm.chances.subtitle(f.open.lots.length, f.open.candidate)}</p>
+          {f.match.lots.length > 0 && (
+            <p className="firm-section-sub">{copy.firm.match.subtitle(f.match.total, f.match.lots.length)}</p>
           )}
         </div>
-        <Chances f={f} />
+        <Matches lots={f.match.lots} />
       </section>
 
       <section className="wrap firm-section" aria-labelledby="s-rivals">
@@ -146,34 +143,30 @@ function Firm({ f, meta }: { f: FirmFile; meta: Meta | null }) {
   );
 }
 
-function Chances({ f }: { f: FirmFile }) {
+function Matches({ lots }: { lots: MatchLot[] }) {
   const [all, setAll] = useState(false);
-  const lots = f.open.lots;
-  if (!lots.length)
-    return (
-      <p className="firm-empty">
-        {f.open.candidate > 0 ? copy.firm.chances.emptyCandidate(f.open.candidate) : copy.firm.chances.empty}
-      </p>
-    );
-  // Lots closed since the last run go last, each group in its original order.
+  const t = copy.firm.match;
+  if (!lots.length) return <p className="firm-empty">{t.empty}</p>;
+  // The order of the file is the ranking. Lots closed since the last run go last, each group in its original order.
   const now = Date.now();
   const ordered = [...lots.filter((l) => !isPast(l.deadline, now)), ...lots.filter((l) => isPast(l.deadline, now))];
-  const shown = all ? ordered : ordered.slice(0, CHANCES_SHOWN);
-  const rest = lots.length - CHANCES_SHOWN;
+  const shown = all ? ordered : ordered.slice(0, LOTS_SHOWN);
+  const rest = lots.length - LOTS_SHOWN;
   return (
     <>
-      <ol className="chances">
+      <ol className="matches">
         {shown.map((l) => (
           <li key={`${l.tender}-${l.lot}`}>
-            <ChanceCard lot={l} />
+            <MatchCard lot={l} />
           </li>
         ))}
       </ol>
       {rest > 0 && (
-        <button type="button" className="text-button chances-more" aria-expanded={all} onClick={() => setAll(!all)}>
-          {all ? copy.firm.chances.fold : copy.firm.chances.more(rest)}
+        <button type="button" className="text-button matches-more" aria-expanded={all} onClick={() => setAll(!all)}>
+          {all ? t.fold : t.more(rest)}
         </button>
       )}
+      <p className="matches-note">{t.note}</p>
     </>
   );
 }

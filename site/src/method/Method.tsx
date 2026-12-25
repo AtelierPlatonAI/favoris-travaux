@@ -50,6 +50,17 @@ export function Method({ meta }: { meta: Meta | null }) {
       </section>
 
       <section>
+        <h2>Pages entreprise</h2>
+        <p>
+          Pour chaque entreprise, on cherche les lots ouverts qui ressemblent aux marchés qu'elle a déjà gagnés, dans ses départements et
+          ceux d'à côté. «{NBSP}Son métier{NBSP}» mesure cette ressemblance, d'après l'intitulé et le type de travaux. Ce n'est pas une
+          chance de gagner. «{NBSP}Si elle répond{NBSP}» part du nombre d'offres attendu sur le lot{NBSP}: si on en attend 5, c'est
+          environ 1 chance sur{NBSP}5, comme si toutes se valaient. L'ordre de la liste tient aussi compte de la distance et des
+          acheteurs qu'elle connaît.
+        </p>
+      </section>
+
+      <section>
         <h2>Les limites</h2>
         <ul className="limits">
           <li>travaux uniquement</li>

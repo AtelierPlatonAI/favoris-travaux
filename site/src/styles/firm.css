@@ -1,13 +1,5 @@
 /* Firm pages (DESIGN.md, "Pages entreprise"): the same identity, nothing added to the palette.
-   The search, the planche of the footprint, the chance cards, the competitor cards, the history. */
-
-:root {
-  /* Driver families: fixed colors for the whole page, taken from the ramp of the map. */
-  --fam-text: #10428e;
-  --fam-buyer: #2c5aa6;
-  --fam-local: #5681c4;
-  --fam-profile: #8cacde;
-}
+   The search, the planche of the footprint, the cards of the matching lots, the competitor cards, the history. */
 
 /* A firm name is a link: ink at rest, no underline; a thin underline and blue on hover. */
 .firm-link {
@@ -306,41 +298,51 @@
   color: var(--encre-douce);
 }
 
-/* ---------- Chance card ---------- */
+/* ---------- Card of a matching lot ---------- */
 
-.chances {
+.matches {
   display: flex;
   flex-direction: column;
   gap: 1.25rem;
 }
-.chances-more {
+.matches-more {
   margin-top: 0.75rem;
 }
-.chance-top {
+.match-top {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 12rem;
   gap: 1rem 3rem;
   padding: 1.15rem 1.5rem 1.25rem;
 }
-.chance-where {
+/* The dots sit in the left gutter of each item; the gutter is clipped, so no dot is left at the edge of a line. */
+.match-where,
+.match-meta {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 0 0.55rem;
+  margin-left: -1.25rem;
+  clip-path: inset(0 0 0 1.25rem);
 }
-.chance-where > span:not(:last-child)::after {
+.match-where > span,
+.match-meta > span {
+  position: relative;
+  padding-left: 1.25rem;
+}
+.match-where > span::before,
+.match-meta > span::before {
   content: '·';
-  margin-left: 0.55rem;
+  position: absolute;
+  left: 0.5rem;
 }
-.chance-date {
+.match-date {
   color: var(--encre);
 }
-.chance-date.is-urgent {
+.match-date.is-urgent {
   padding: 0.05rem 0.35rem;
   border-radius: var(--radius);
   background: var(--jaune);
 }
-.chance-title {
+.match-title {
   margin-top: 0.5rem;
   max-width: 50rem;
   font-size: 1.1875rem;
@@ -350,42 +352,34 @@
   overflow-wrap: anywhere;
   text-wrap: pretty;
 }
-.chance-title a {
+.match-title a {
   text-decoration: none;
   text-decoration-thickness: 1px;
   text-underline-offset: 0.2em;
   transition: color var(--ease);
 }
-.chance-title a:hover {
+.match-title a:hover {
   color: var(--bleu);
   text-decoration-line: underline;
 }
-.chance-meta {
-  display: flex;
-  flex-wrap: wrap;
+.match-meta {
+  max-width: 51.25rem;
   margin-top: 0.35rem;
   font-size: 0.9375rem;
   line-height: 1.5;
   color: var(--encre-douce);
+  overflow-wrap: anywhere;
 }
-.chance-meta > span:not(:last-child)::after {
-  content: '·';
-  margin: 0 0.5rem;
-}
-.chance-side {
+.match-side {
   display: flex;
   flex-direction: column;
   align-items: stretch;
   text-align: right;
 }
-.chance-rank {
+.match-label {
   color: var(--encre);
 }
-.ord {
-  text-transform: none;
-  letter-spacing: 0.02em;
-}
-.chance-p {
+.match-pct {
   margin-top: 0.3rem;
   font-size: 1.75rem;
   line-height: 1.1;
@@ -393,112 +387,71 @@
   letter-spacing: -0.015em;
   white-space: nowrap;
 }
-.chance-bar {
+.match-bar {
   display: block;
   margin-top: 0.65rem;
 }
 
-.chance-why {
+/* The marks: one fact per line, label on the left. The odds come first and stand out, second figure of the card. */
+.marks {
+  display: grid;
+  gap: 0.5rem;
   padding: 1rem 1.5rem 1.2rem;
   border-top: 1px solid var(--ligne);
 }
-.why-head {
+.mark-row {
   display: grid;
-  grid-template-columns: 11.25rem minmax(0, 1fr);
-  align-items: center;
-  column-gap: 0.75rem;
-}
-.why-head .cote {
-  grid-column: 1;
-}
-/* The segmented bar of the drivers, 8 px, a 2 px gap of sheet between the segments. */
-.drivers {
-  grid-column: 2;
-  display: flex;
-  gap: 2px;
-  height: 8px;
-  max-width: 34rem;
-}
-.drv {
-  min-width: 4px;
-}
-.fam-text {
-  background: var(--fam-text);
-}
-.fam-buyer {
-  background: var(--fam-buyer);
-}
-.fam-local {
-  background: var(--fam-local);
-}
-.fam-profile {
-  background: var(--fam-profile);
-}
-.why-list {
-  display: grid;
-  gap: 0.5rem;
-  margin-top: 0.85rem;
-}
-.why {
-  display: grid;
-  grid-template-columns: 10px 10.5rem minmax(0, 1fr);
-  column-gap: 0.75rem;
+  grid-template-columns: 8.5rem minmax(0, 1fr);
+  column-gap: 1rem;
   align-items: baseline;
+  font-size: 0.9375rem;
+  line-height: 1.45;
 }
-.sq {
-  display: inline-block;
-  width: 10px;
-  height: 10px;
-}
-.why-fam {
+.mark-row dt {
   font-weight: 600;
-  font-size: 0.9375rem;
-  line-height: 1.45;
 }
-.why-text {
-  font-size: 0.9375rem;
-  line-height: 1.45;
+.mark-row dd {
+  max-width: 50rem;
   color: var(--encre-douce);
+  overflow-wrap: anywhere;
 }
-.why-ev {
-  grid-column: 3;
-  margin-top: 0.15rem;
-  font-size: 0.875rem;
-  line-height: 1.45;
-  color: var(--encre-douce);
+.mark-row.is-strong {
+  margin-bottom: 0.2rem;
 }
-.why-ev .voice {
+.mark-row.is-strong dd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 0.85rem;
+}
+.mark-odds {
+  font-size: 1.25rem;
+  line-height: 1.3;
+  font-weight: 650;
+  letter-spacing: -0.012em;
+  color: var(--encre);
+}
+.mark-row .voice {
   font-size: 1.0625rem;
   line-height: 1.35;
   color: var(--encre);
 }
-.why-ev-alone {
-  margin-top: 0.6rem;
-  padding-left: calc(10px + 0.75rem);
-}
-.chance-ahead {
-  margin-top: 0.9rem;
+.matches-note {
+  max-width: 46rem;
+  margin-top: 1.5rem;
   font-size: 0.9375rem;
   line-height: 1.5;
   color: var(--encre-douce);
-}
-.chance-ahead .firm-link,
-.chance-ahead .ahead-one > span:not(.sep):not(.num) {
-  color: var(--encre);
-  font-weight: 600;
-}
-.chance-ahead .firm-link:hover {
-  color: var(--bleu);
+  text-wrap: pretty;
 }
 
-/* Bars of the chance card appear once, in 0.4 s (nothing with prefers-reduced-motion, see base.css). */
+/* The bar of a card appears once, in 0.4 s (nothing with prefers-reduced-motion, see base.css). */
 @keyframes bar-grow {
   from {
     transform: scaleX(0);
   }
 }
-.chance .drivers,
-.chance-bar .bar > span {
+.match-bar .bar > span {
   transform-origin: left center;
   animation: bar-grow 0.4s ease-out both;
 }
@@ -760,45 +713,35 @@
 }
 
 @media (max-width: 47.99rem) {
-  .chance-top {
+  .match-top {
     grid-template-columns: minmax(0, 1fr);
     gap: 0.9rem;
     padding: 1rem 1.1rem 1.1rem;
   }
-  /* The percentage comes under the title, the rank on its left. */
-  .chance-side {
+  /* The percentage comes under the title, its label on the left. */
+  .match-side {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: baseline;
     text-align: left;
   }
-  .chance-p {
+  .match-pct {
     margin-top: 0;
     font-size: 1.5rem;
   }
-  .chance-bar {
+  .match-bar {
     grid-column: 1 / -1;
     margin-top: 0.45rem;
   }
-  .chance-title {
+  .match-title {
     font-size: 1.125rem;
   }
-  .chance-why {
+  .marks {
+    gap: 0.7rem;
     padding: 0.95rem 1.1rem 1.1rem;
   }
-  .why-head {
+  .mark-row {
     grid-template-columns: minmax(0, 1fr);
-    row-gap: 0.6rem;
-  }
-  .drivers {
-    grid-column: 1;
-  }
-  .why {
-    grid-template-columns: 10px minmax(0, 1fr);
-  }
-  .why-text,
-  .why-ev {
-    grid-column: 2;
   }
   .rivals {
     grid-template-columns: minmax(0, 1fr);

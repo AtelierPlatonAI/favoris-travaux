@@ -1,6 +1,6 @@
 // Writes sample data in public/data/, in the exact format of CONTRACT.md, for development.
 // Names look real but are invented (surnames, trades, places); meta.json carries "sample": true and the site shows a banner.
-// Firm files (firms.json, firm/<siren>.json) are consistent with the tender files: same lots, same probabilities.
+// Firm files (firms.json, firm/<siren>.json) are consistent with the tender files: same lots.
 // Option --pad-firms: pad firms.json to 51,483 rows (rows without a firm file), to time the search at full size.
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -326,7 +326,6 @@ for (const d of DEPTS) {
       }
     }
     for (const l of lots) {
-      l.candidates = l.ranking.length ? int(140, 330) : 0;
       l.confidence = Math.round(l.ranking.filter((x) => !x.offPage).reduce((s, x) => s + x.p, 0) * 1000) / 1000;
     }
     lotsTotal += lots.length;
@@ -556,71 +555,56 @@ function profileOf(f) {
   return p;
 }
 
-// Driver shares from the facts: the families with something to say weigh more, as SHAP would.
-function driversOf(facts) {
-  if (chance(0.04)) return [];
-  const w = {
-    text: (facts.similar_wins ? 0.6 + facts.similar_wins * 0.12 : 0.15) * (0.6 + rnd()),
-    buyer: (facts.buyer_wins ? 0.8 + facts.buyer_wins * 0.2 : chance(0.2) ? 0.2 : 0) * (0.6 + rnd()),
-    local: (facts.dept_trade_wins ? 0.4 + Math.log1p(facts.dept_trade_wins) * 0.15 : 0.1) * (0.6 + rnd()),
-    profile: (0.15 + (facts.trade_share ?? 0) * 0.5) * (0.6 + rnd()),
+// Rankings of the firm among the favorites of the open lots.
+function openOf(f) {
+  const app = seen.get(f.siren) ?? [];
+  return {
+    candidate: app.length ? app.length + int(4, 140) : 0,
+    top10: app.length,
+    top1: app.filter(({ i }) => i === 0).length,
   };
-  const sum = Object.values(w).reduce((a, b) => a + b, 0);
-  return Object.entries(w)
-    .map(([family, x]) => ({ family, share: round2(x / sum) }))
-    .filter((d) => d.share >= 0.05)
-    .sort((a, b) => b.share - a.share);
 }
 
-const nz = (v) => (v == null || v === 0 ? null : v);
-function openOf(f) {
+// Open lots of the firm's trade: those where it is ranked, scored higher when the lot is in its main trade.
+const MIN_TRADE = 0.7;
+const MAX_LOTS = 15;
+function matchOf(f) {
   const prof = profileOf(f);
-  const main = prof.trades[0];
-  const app = seen.get(f.siren) ?? [];
-  const lots = app.map(({ code, t, l, i }) => {
-    const x = l.ranking[i];
-    const r = x.reasons ?? {};
-    const trade = prof.trades.find((tr) => tr.cpv4 === l.cpv.slice(0, 4));
-    const facts = {
-      buyer_wins: nz(r.buyer_wins),
-      buyer_last_year: nz(r.buyer_wins) ? nz(r.buyer_last_year) : null,
-      dept_trade_wins: nz(r.dept_trade_wins),
-      region_trade_wins: nz(r.dept_trade_wins) ? r.dept_trade_wins + int(0, 40) : chance(0.5) ? int(1, 25) : null,
-      similar_wins: nz(r.similar_wins),
-      trade_share: trade ? trade.share : chance(0.5) || !main ? null : round2(main.share * 0.2) || null,
-      total_wins: f.wins,
-    };
-    return {
-      tender: t.id,
-      lot: l.n,
-      title: t.title,
-      lot_title: l.title,
-      buyer: t.buyer,
-      dept: code,
-      published: t.published,
-      deadline: t.deadline,
-      p: x.p,
-      rank: i + 1,
-      candidates: l.candidates,
-      // The firms just above, nearest first; "" for a hidden firm.
-      ahead: [i - 1, i - 2]
-        .filter((k) => k >= 0)
-        .map((k) => ({ siren: l.ranking[k].f.siren, name: l.ranking[k].f.hidden ? '' : shownName(l.ranking[k].f), p: l.ranking[k].p })),
-      drivers: driversOf(facts),
-      facts,
-      evidence: x.evidence.slice(0, 2),
-    };
-  });
-  lots.sort((a, b) => b.p - a.p);
-  return {
-    candidate: lots.length ? lots.length + int(4, 140) : 0,
-    top10: lots.length,
-    top1: lots.filter((l) => l.rank === 1).length,
-    lots: lots.slice(0, 10),
-  };
+  const found = (seen.get(f.siren) ?? [])
+    .map(({ code, t, l, i }) => {
+      const x = l.ranking[i];
+      const trade = round2(l.cpv.slice(0, 4) === f.cpv4 ? 0.72 + rnd() * 0.26 : 0.45 + rnd() * 0.4);
+      const deptWins = prof.depts.find((d) => d.code === code)?.wins ?? 0;
+      const buyerWins = deptWins ? Math.min(deptWins, x.reasons?.buyer_wins ?? 0) : 0;
+      const ev = x.evidence[0];
+      return {
+        order: trade + Math.min(0.3, buyerWins * 0.1) + (deptWins ? 0.1 : 0) + rnd() * 0.1,
+        lot: {
+          tender: t.id,
+          lot: l.n,
+          title: t.title,
+          lot_title: l.title,
+          buyer: t.buyer,
+          dept: code,
+          published: t.published,
+          deadline: t.deadline,
+          trade,
+          bids: Math.round((1 + rnd() * 8) * 10) / 10,
+          dept_wins: deptWins,
+          near_dept: deptWins ? '' : (nearOf(code).find((c) => prof.depts.some((d) => d.code === c)) ?? prof.depts[0]?.code ?? ''),
+          buyer_wins: buyerWins,
+          buyer_last_year: buyerWins ? x.reasons.buyer_last_year : null,
+          closest: ev ? { title: ev.title, year: ev.year } : null,
+        },
+      };
+    })
+    .filter((m) => m.lot.trade >= MIN_TRADE)
+    .sort((a, b) => b.order - a.order);
+  return { total: found.length, lots: found.slice(0, MAX_LOTS).map((m) => m.lot) };
 }
 
 const opens = new Map(allFirms.map((f) => [f.siren, openOf(f)]));
+const matches = new Map(allFirms.map((f) => [f.siren, matchOf(f)]));
 const bySiren = new Map(allFirms.map((f) => [f.siren, f]));
 
 // Partners: co-contractors from the same pool, both directions.
@@ -702,6 +686,7 @@ for (const f of allFirms) {
     history_until: iso(HISTORY_UNTIL),
     profile,
     open: opens.get(f.siren),
+    match: matches.get(f.siren),
     competitors: competitorsOf(f),
   };
   const s = JSON.stringify(file);
@@ -713,15 +698,15 @@ const rows = allFirms
   .filter((f) => !f.hidden)
   .map((f) => {
     const o = opens.get(f.siren);
-    return [f.siren, f.noname ? '' : f.name, f.home, f.wins, o.top10, o.top1];
+    return [f.siren, f.noname ? '' : f.name, f.home, f.wins, o.top10, o.top1, matches.get(f.siren).total];
   });
 if (PAD_FIRMS) {
   for (let k = rows.length; k < 51483; k++) {
-    rows.push([pad(800000000 + k * 13, 9), firmName({ cpv4: pick(TRADE_CPV4), ei: chance(0.2) }), pick(DEPTS).code, Math.max(1, Math.round(Math.exp(rnd() * 4))), 0, 0]);
+    rows.push([pad(800000000 + k * 13, 9), firmName({ cpv4: pick(TRADE_CPV4), ei: chance(0.2) }), pick(DEPTS).code, Math.max(1, Math.round(Math.exp(rnd() * 4))), 0, 0, 0]);
   }
 }
 rows.sort((a, b) => b[3] - a[3] || a[0].localeCompare(b[0]));
-const firmsJson = JSON.stringify({ generated_at: generatedAt, fields: ['siren', 'name', 'dept', 'wins', 'top10', 'top1'], rows });
+const firmsJson = JSON.stringify({ generated_at: generatedAt, fields: ['siren', 'name', 'dept', 'wins', 'top10', 'top1', 'match'], rows });
 writeFileSync(resolve(out, 'firms.json'), firmsJson);
 
 const single = index.filter((t) => t.lots === 1).length;

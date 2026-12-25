@@ -115,8 +115,6 @@ export interface Scoreboard {
 
 // Firm pages (CONTRACT.md, "Firm pages").
 
-export type DriverFamily = 'text' | 'buyer' | 'local' | 'profile';
-
 export interface FirmIndexEntry {
   siren: string;
   name: string;
@@ -124,6 +122,8 @@ export interface FirmIndexEntry {
   wins: number;
   top10: number;
   top1: number;
+  // Open lots of its trade; 0 in older files.
+  match: number;
 }
 
 export interface FirmIndex {
@@ -175,28 +175,8 @@ export interface FirmProfile {
   amount_median: number | null;
 }
 
-export interface Driver {
-  family: DriverFamily;
-  share: number;
-}
-
-export interface LotFacts {
-  buyer_wins: number | null;
-  buyer_last_year: number | null;
-  dept_trade_wins: number | null;
-  region_trade_wins: number | null;
-  similar_wins: number | null;
-  trade_share: number | null;
-  total_wins: number | null;
-}
-
-export interface Ahead {
-  siren: string;
-  name: string;
-  p: number;
-}
-
-export interface FirmLot {
+// An open lot of the firm's trade.
+export interface MatchLot {
   tender: string;
   lot: number;
   title: string;
@@ -205,20 +185,27 @@ export interface FirmLot {
   dept: string;
   published: string;
   deadline: string;
-  p: number;
-  rank: number;
-  candidates: number;
-  ahead: Ahead[];
-  drivers: Driver[];
-  facts: LotFacts;
-  evidence: Evidence[];
+  // How much the lot looks like the contracts the firm wins (0..1). Not a chance of winning.
+  trade: number;
+  // Expected number of bids, null when missing.
+  bids: number | null;
+  dept_wins: number;
+  near_dept: string;
+  buyer_wins: number;
+  buyer_last_year: number | null;
+  closest: { title: string; year: number | null } | null;
+}
+
+export interface FirmMatch {
+  total: number;
+  // Best order first, as written by the pipeline: never sort them by `trade`.
+  lots: MatchLot[];
 }
 
 export interface FirmOpen {
   candidate: number;
   top10: number;
   top1: number;
-  lots: FirmLot[];
 }
 
 export interface SharedBuyer {
@@ -256,5 +243,6 @@ export interface FirmFile {
   history_until: string;
   profile: FirmProfile;
   open: FirmOpen;
+  match: FirmMatch;
   competitors: Competitor[];
 }

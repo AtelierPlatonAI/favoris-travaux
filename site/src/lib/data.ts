@@ -3,18 +3,15 @@
 import { useEffect, useState } from 'react';
 import { copy } from './copy';
 import type {
-  Ahead,
   Competitor,
   DeptFile,
-  Driver,
-  DriverFamily,
   Evidence,
   Favorite,
   FirmFile,
   FirmIndex,
   FirmIndexEntry,
-  FirmLot,
   Lot,
+  MatchLot,
   Meta,
   ScoreCase,
   Scoreboard,
@@ -27,8 +24,7 @@ export class NotFoundError extends Error {}
 // A firm whose SIRENE identity is not diffusible: its name is never shown and it has no link.
 export const HIDDEN_NAME = 'Entreprise non diffusible';
 // A name is not diffusible only when it says so (the raw cache value is "[NON-DIFFUSIBLE]"). An empty name means
-// an unknown name, never a hidden firm: it shows as "SIREN <siren>". The one exception is `ahead` in firm files
-// (see resolveAheadNames), where the contract writes "" for a hidden firm.
+// an unknown name, never a hidden firm: it shows as "SIREN <siren>".
 const isHiddenName = (name: string): boolean => /NON[-\s]?DIFFUSIBLE/i.test(name);
 const shownName = (name: string, siren: string): string => {
   if (isHiddenName(name)) return HIDDEN_NAME;
@@ -207,7 +203,6 @@ export async function loadScoreboard(): Promise<Scoreboard> {
 // ---------- Firm pages ----------
 
 const count = (v: unknown): number => Math.max(0, Math.round(num(v) ?? 0));
-const FAMILIES: DriverFamily[] = ['text', 'buyer', 'local', 'profile'];
 
 export async function loadFirmIndex(): Promise<FirmIndex> {
   const raw = obj(await fetchJSON('firms.json'));
@@ -222,6 +217,7 @@ export async function loadFirmIndex(): Promise<FirmIndex> {
   const iWins = at('wins', 3);
   const iTop10 = at('top10', 4);
   const iTop1 = at('top1', 5);
+  const iMatch = at('match', 6);
   const firms: FirmIndexEntry[] = [];
   for (const r of arr<unknown>(raw.rows)) {
     if (!Array.isArray(r)) continue;
@@ -229,44 +225,23 @@ export async function loadFirmIndex(): Promise<FirmIndex> {
     if (!/^\d{9}$/.test(siren)) continue;
     const name = str(r[iName]);
     if (isHiddenName(name)) continue; // hidden firms are not listed
-    firms.push({ siren, name, dept: str(r[iDept]), wins: count(r[iWins]), top10: count(r[iTop10]), top1: count(r[iTop1]) });
+    firms.push({
+      siren,
+      name,
+      dept: str(r[iDept]),
+      wins: count(r[iWins]),
+      top10: count(r[iTop10]),
+      top1: count(r[iTop1]),
+      match: count(r[iMatch]),
+    });
   }
   return { generated_at: str(raw.generated_at), firms };
 }
 
-function normLotFacts(v: unknown): FirmLot['facts'] {
-  const f = obj(v);
-  const n = (x: unknown) => {
-    const y = num(x);
-    return y != null && y > 0 ? y : null;
-  };
-  return {
-    buyer_wins: n(f.buyer_wins),
-    buyer_last_year: n(f.buyer_last_year),
-    dept_trade_wins: n(f.dept_trade_wins),
-    region_trade_wins: n(f.region_trade_wins),
-    similar_wins: n(f.similar_wins),
-    trade_share: n(f.trade_share) != null ? Math.min(1, n(f.trade_share)!) : null,
-    total_wins: n(f.total_wins),
-  };
-}
-
-function normDrivers(v: unknown): Driver[] {
-  const seen = new Set<DriverFamily>();
-  const out: Driver[] = [];
-  for (const raw of arr<unknown>(v)) {
-    const d = obj(raw);
-    const family = str(d.family) as DriverFamily;
-    const share = num(d.share);
-    if (!FAMILIES.includes(family) || seen.has(family) || share == null || share <= 0) continue;
-    seen.add(family);
-    out.push({ family, share: Math.min(1, share) });
-  }
-  return out.sort((a, b) => b.share - a.share);
-}
-
-function normFirmLot(raw: unknown): FirmLot {
+function normMatchLot(raw: unknown): MatchLot {
   const l = obj(raw);
+  const bids = num(l.bids);
+  const closest = obj(l.closest);
   return {
     tender: str(l.tender),
     lot: count(l.lot),
@@ -276,20 +251,13 @@ function normFirmLot(raw: unknown): FirmLot {
     dept: str(l.dept),
     published: str(l.published),
     deadline: str(l.deadline),
-    p: Math.max(0, num(l.p) ?? 0),
-    rank: Math.max(1, count(l.rank)),
-    candidates: count(l.candidates),
-    ahead: arr<unknown>(l.ahead)
-      .slice(0, 2)
-      .map((a): Ahead => {
-        const o = obj(a);
-        // An empty name stays empty here: loadFirm decides if it is a hidden firm or an unknown name.
-        const name = str(o.name);
-        return { siren: str(o.siren), name: name.trim() ? shownName(name, str(o.siren)) : '', p: Math.max(0, num(o.p) ?? 0) };
-      }),
-    drivers: normDrivers(l.drivers),
-    facts: normLotFacts(l.facts),
-    evidence: normEvidence(l.evidence),
+    trade: Math.max(0, Math.min(1, num(l.trade) ?? 0)),
+    bids: bids != null && bids > 0 ? bids : null,
+    dept_wins: count(l.dept_wins),
+    near_dept: str(l.near_dept),
+    buyer_wins: count(l.buyer_wins),
+    buyer_last_year: count(l.buyer_last_year) || null,
+    closest: str(closest.title) ? { title: str(closest.title), year: num(closest.year) } : null,
   };
 }
 
@@ -319,34 +287,15 @@ function normCompetitor(raw: unknown): Competitor {
   };
 }
 
-// The contract writes "" for a hidden firm in `ahead` and "SIREN <siren>" for an unknown name, but a pipeline that
-// writes "" for both must not turn an unknown name into a hidden firm. An empty name is told apart by the SIREN: the
-// firm is hidden when its own file says `hidden`. When that file cannot be read, the empty name is taken for a hidden
-// firm, as the contract says (the safe side: a name is never shown for a firm that may have asked to be hidden).
-async function resolveAheadNames(lots: FirmLot[]): Promise<void> {
-  const empty = lots.flatMap((l) => l.ahead).filter((a) => !a.name);
-  const sirens = [...new Set(empty.map((a) => a.siren).filter((s) => /^\d{9}$/.test(s)))];
-  const hidden = new Map<string, boolean>();
-  await Promise.all(
-    sirens.map(async (s) => {
-      try {
-        hidden.set(s, obj(await fetchJSON(`firm/${s}.json`)).hidden === true);
-      } catch {
-        hidden.set(s, true);
-      }
-    }),
-  );
-  for (const a of empty) a.name = hidden.get(a.siren) === false ? copy.firm.noName(a.siren) : HIDDEN_NAME;
-}
-
 export async function loadFirm(siren: string): Promise<FirmFile> {
   if (!/^\d{9}$/.test(siren)) throw new NotFoundError(`firm/${siren}.json`);
   const f = obj(await fetchJSON(`firm/${siren}.json`));
   const p = obj(f.profile);
   const o = obj(f.open);
   const hidden = f.hidden === true || isHiddenName(str(f.name));
-  const lots = arr<unknown>(o.lots).map(normFirmLot).filter((l) => l.tender).sort((a, b) => b.p - a.p).slice(0, 10);
-  await resolveAheadNames(lots);
+  // Files written before the matching lots have no `match`: an empty section, not an error.
+  const m = obj(f.match);
+  const lots = arr<unknown>(m.lots).map(normMatchLot).filter((l) => l.tender);
   return {
     siren: str(f.siren) || siren,
     name: hidden ? '' : str(f.name),
@@ -396,11 +345,11 @@ export async function loadFirm(siren: string): Promise<FirmFile> {
       amount_median: num(p.amount_median) != null && num(p.amount_median)! > 0 ? num(p.amount_median) : null,
     },
     open: {
-      candidate: Math.max(count(o.candidate), lots.length),
+      candidate: count(o.candidate),
       top10: count(o.top10),
       top1: count(o.top1),
-      lots,
     },
+    match: { total: Math.max(count(m.total), lots.length), lots },
     competitors: arr<unknown>(f.competitors)
       .map(normCompetitor)
       .filter((c) => c.siren && !isHiddenName(c.name))

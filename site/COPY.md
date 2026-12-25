@@ -63,6 +63,9 @@ Pour chaque appel d'offres, on dresse d'abord une liste d'environ 260 entreprise
 ### Ce que ça vaut
 Sur {test_queries} appels d'offres de 2026, le gagnant est dans les 5 favoris dans {top5} % des cas. Le premier favori gagne dans {top1} % des cas. Un favori n'est pas un gagnant : dans près de deux cas sur trois, c'est une autre entreprise qui l'emporte.
 
+### Pages entreprise
+Pour chaque entreprise, on cherche les lots ouverts qui ressemblent aux marchés qu'elle a déjà gagnés, dans ses départements et ceux d'à côté. « Son métier » mesure cette ressemblance, d'après l'intitulé et le type de travaux. Ce n'est pas une chance de gagner. « Si elle répond » part du nombre d'offres attendu sur le lot : si on en attend 5, c'est environ 1 chance sur 5, comme si toutes se valaient. L'ordre de la liste tient aussi compte de la distance et des acheteurs qu'elle connaît.
+
 ### Les limites
 - travaux uniquement
 - seulement les appels d'offres publiés au BOAMP, qui ne les porte pas tous
@@ -82,9 +85,9 @@ Données publiques : BOAMP et données essentielles de la commande publique. Un 
 
 - Navigation : Entreprises
 - Titre : Où votre entreprise est-elle bien placée ?
-- Sous-titre : Cherchez une entreprise parmi les {firms} qui ont gagné un marché public de travaux depuis 2018. Pour chacune : les appels d'offres ouverts où elle est la mieux placée, et ses principaux concurrents.
+- Sous-titre : Cherchez une entreprise parmi les {firms} qui ont gagné un marché public de travaux depuis 2018. Pour chacune : les lots ouverts dans son métier, et ses principaux concurrents.
 - Champ : Nom de l'entreprise ou SIREN
-- Résultat : {name} · {département} · {wins} marchés · {top10} lots ouverts dans ses 10 premiers (si top10 > 0)
+- Résultat : {name} · {département} · {wins} marchés · {match} lots ouverts dans son métier (si match > 0)
 - Nombre de résultats : {n} entreprises / Aucune entreprise trouvée. Le site ne connaît que celles qui ont déjà gagné un marché public de travaux.
 - Liste : Premières favorites aujourd'hui / {top1} lots où elle est en tête
 - Chargement : Chargement de la liste des entreprises.
@@ -93,27 +96,25 @@ Données publiques : BOAMP et données essentielles de la commande publique. Un 
 
 - Libellé : Entreprise · SIREN {siren} · {département principal}
 - Chapeau : {wins} marchés publics de travaux gagnés depuis 2018, dont {wins_24m} ces deux dernières années.
-  - si top10 > 0 : Parmi les 10 favoris de {top10} lots ouverts aujourd'hui.
-  - sinon : Aucun lot ouvert aujourd'hui ne la place parmi les 10 favoris.
+  - si total > 0 : {total} lots ouverts aujourd'hui correspondent à son métier. (1 : 1 lot ouvert aujourd'hui correspond à son métier.)
+  - sinon : Aucun lot ouvert aujourd'hui ne correspond à son métier.
 - Planche : légende Marchés gagnés par département / cartouche Dessin, Marchés, Départements, Premier, Dernier, Source (DECP)
 - Nomenclature : + {n} autres départements
 
-### Ses meilleures chances en ce moment
-- Sous-titre : Les {n} lots ouverts où elle est le mieux placée, sur {candidate} où elle figure dans notre liste.
-- Rang : Premier favori / {rank}e favori
-- Bloc des raisons : Ce qui la place ici
-- Familles : Intitulés proches / Acheteur / Département et métier / Profil
-- Phrases (n'afficher que celles dont les chiffres ne sont pas nuls) :
-  - Intitulés proches : {similar_wins} marchés aux intitulés proches dans le département
-  - Acheteur : {buyer_wins} marchés gagnés chez cet acheteur, le dernier en {buyer_last_year}
-  - Département et métier : {dept_trade_wins} marchés de ce métier dans le département (sinon : {region_trade_wins} marchés de ce métier dans la région)
-  - Profil : {trade_share} % de ses marchés sont dans ce métier, {total_wins} au total
-- Exemple : Déjà gagné : « {title} » ({year}) / chez cet acheteur
-- Devant elle : Devant : {name}, {p} %
+### Les lots ouverts dans son métier
+- Sous-titre : {total} lots ouverts autour de ses départements ressemblent aux marchés qu'elle gagne. En premier, ceux qui sont aussi les plus proches de ses habitudes.
+  - si total dépasse le nombre de lots écrits, entre les deux phrases : Voici les {n} premiers.
+  - 1 lot : 1 lot ouvert autour de ses départements ressemble aux marchés qu'elle gagne.
+- Chiffre de droite : Son métier / {trade} %
+- Repères (une ligne chacun, dans cet ordre) :
+  - Si elle répond : environ 1 chance sur {N} / {N} offres attendues en moyenne (N = nombre d'offres attendu, arrondi ; si N = 1 : seule offre attendue)
+  - Secteur : {dept_wins} marchés gagnés dans le département (sinon : Nouveau département pour elle, le plus proche où elle a gagné : {nom} ({code}))
+  - Acheteur (si buyer_wins > 0) : {buyer_wins} marchés gagnés chez cet acheteur, le dernier en {buyer_last_year} (1 marché : 1 marché gagné chez cet acheteur, en {buyer_last_year})
+  - Déjà gagné : « {title} » ({year}). Un titre coupé par le pipeline (160 caractères) finit par « … » après le dernier mot entier.
 - Repli : Voir les {n} autres / Replier
-- Vide : Aucun appel d'offres ouvert aujourd'hui ne la place dans notre liste. La liste change chaque nuit.
-- Vide mais candidate (lots tous au-delà de la 50e place) : Elle figure dans notre liste pour {candidate} lots ouverts, mais au-delà de la 50e place partout. La liste change chaque nuit.
-- Lot clos depuis le dernier calcul : affiché en fin de liste, avec sa date en encre douce.
+- Note sous la liste : « Son métier » dit à quel point le lot ressemble aux marchés qu'elle a gagnés, ce n'est pas une chance de gagner. « Si elle répond » est une moyenne : 1 divisé par le nombre d'offres attendu.
+- Vide : Aucun lot ouvert aujourd'hui ne ressemble assez aux marchés qu'elle gagne. La liste change chaque nuit.
+- Lot clos depuis le dernier calcul : affiché en fin de liste, avec sa date.
 
 ### Ses principaux concurrents
 - Sous-titre : Les entreprises qui gagnent sur le même terrain qu'elle depuis 3 ans : chez les mêmes acheteurs, dans les mêmes métiers et les mêmes départements.

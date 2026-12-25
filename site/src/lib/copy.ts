@@ -1,11 +1,14 @@
 // Site text, taken from COPY.md. Values in braces come from the JSON files.
 import { NBSP, NNBSP, int, pct, plural, sirenLabel } from './format';
-import type { DriverFamily, LotFacts, Reasons } from './types';
+import type { Reasons } from './types';
 
 export const SITE_NAME = 'Favoris travaux';
 
 // Units of figures shown on their own elsewhere (a table cell, a screen reader label).
 const leadersUnit = (n: number): string => plural(n, 'lot où elle est en tête', 'lots où elle est en tête');
+// "7 marchés gagnés chez cet acheteur, le dernier en 2024".
+const buyerWinsLine = (n: number, last: number | null): string =>
+  `${int(n)} ${plural(n, 'marché gagné', 'marchés gagnés')} chez cet acheteur${last ? `, ${n > 1 ? 'le dernier ' : ''}en ${last}` : ''}`;
 const togetherUnit = (n: number): string => plural(n, 'marché ensemble', 'marchés ensemble');
 
 export const copy = {
@@ -98,10 +101,10 @@ export const copy = {
     // The mark carries the yellow underline.
     title: { before: 'Où votre entreprise est-elle ', mark: 'bien placée', after: '\u00a0?' },
     subtitle: (n: number) =>
-      `Cherchez une entreprise parmi les ${int(n)} qui ont gagné un marché public de travaux depuis 2018. Pour chacune\u00a0: les appels d'offres ouverts où elle est la mieux placée, et ses principaux concurrents.`,
+      `Cherchez une entreprise parmi les ${int(n)} qui ont gagné un marché public de travaux depuis 2018. Pour chacune\u00a0: les lots ouverts dans son métier, et ses principaux concurrents.`,
     field: "Nom de l'entreprise ou SIREN",
     wins: (n: number) => `${int(n)} ${plural(n, 'marché', 'marchés')}`,
-    top10: (n: number) => `${int(n)} ${plural(n, 'lot ouvert', 'lots ouverts')} dans ses 10 premiers`,
+    match: (n: number) => `${int(n)} ${plural(n, 'lot ouvert', 'lots ouverts')} dans son métier`,
     count: (n: number) => `${int(n)} ${plural(n, 'entreprise', 'entreprises')}`,
     none: "Aucune entreprise trouvée. Le site ne connaît que celles qui ont déjà gagné un marché public de travaux.",
     leaders: "Premières favorites aujourd'hui",
@@ -116,9 +119,9 @@ export const copy = {
     siren: (s: string) => `SIREN ${sirenLabel(s)}`,
     lede: (wins: number, wins24: number) =>
       `${int(wins)} ${plural(wins, 'marché public de travaux gagné', 'marchés publics de travaux gagnés')} depuis 2018, dont ${wins24 ? int(wins24) : 'aucun'} ces deux dernières années.`,
-    // Split around the figure that carries the yellow underline.
-    ledeOpen: (n: number) => ({ before: 'Parmi les 10 favoris de ', mark: `${int(n)} ${plural(n, 'lot ouvert', 'lots ouverts')}`, after: " aujourd'hui." }),
-    ledeNone: "Aucun lot ouvert aujourd'hui ne la place parmi les 10 favoris.",
+    // The figure before this text carries the yellow underline.
+    ledeMatch: (n: number) => plural(n, "lot ouvert aujourd'hui correspond à son métier.", "lots ouverts aujourd'hui correspondent à son métier."),
+    ledeNone: "Aucun lot ouvert aujourd'hui ne correspond à son métier.",
     hiddenTitle: 'Entreprise non diffusible',
     hiddenText: "Cette entreprise a demandé que son identité ne soit pas diffusée. Le site montre seulement ses marchés.",
     noName: (s: string) => `SIREN ${sirenLabel(s)}`,
@@ -143,21 +146,32 @@ export const copy = {
       // Wins without any department in the data: no classes, no "Aucun marché gagné".
       deptUnknown: 'Les données ne précisent pas le département de ses marchés.',
     },
-    chances: {
-      title: 'Ses meilleures chances en ce moment',
-      subtitle: (n: number, candidate: number) =>
-        `${n > 1 ? `Les ${int(n)} lots ouverts` : 'Le lot ouvert'} où elle est le mieux placée, sur ${int(candidate)} où elle figure dans notre liste.`,
-      rank: (r: number) => (r === 1 ? 'Premier favori' : `${r}e favori`),
-      why: 'Ce qui la place ici',
-      ahead: 'Devant',
+    match: {
+      title: 'Les lots ouverts dans son métier',
+      subtitle: (total: number, written: number) => {
+        if (total === 1) return "1 lot ouvert autour de ses départements ressemble aux marchés qu'elle gagne.";
+        const all = `${int(total)} lots ouverts autour de ses départements ressemblent aux marchés qu'elle gagne.`;
+        const cut = total > written ? ` Voici ${plural(written, 'le premier', `les ${int(written)} premiers`)}.` : '';
+        return `${all}${cut} En premier, ceux qui sont aussi les plus proches de ses habitudes.`;
+      },
+      trade: 'Son métier',
+      ifBids: 'Si elle répond',
+      odds: (n: number) => (n > 1 ? `environ 1 chance sur${NBSP}${int(n)}` : 'seule offre attendue'),
+      bids: (n: number) => `${int(n)} offres attendues en moyenne`,
+      areaLabel: 'Secteur',
+      area: (wins: number, near: string) =>
+        wins > 0
+          ? `${int(wins)} ${plural(wins, 'marché gagné', 'marchés gagnés')} dans le département`
+          : `Nouveau département pour elle${near ? `, le plus proche où elle a gagné${NBSP}: ${near}` : ''}`,
+      buyerLabel: 'Acheteur',
+      buyer: buyerWinsLine,
+      wonLabel: 'Déjà gagné',
       more: (n: number) => `Voir ${plural(n, "l'autre", `les ${n} autres`)}`,
       fold: 'Replier',
-      empty: "Aucun appel d'offres ouvert aujourd'hui ne la place dans notre liste. La liste change chaque nuit.",
-      emptyCandidate: (candidate: number) =>
-        `Elle figure dans notre liste pour ${int(candidate)} ${plural(candidate, 'lot ouvert', 'lots ouverts')}, mais au-delà de la 50e place partout. La liste change chaque nuit.`,
+      note: `«${NBSP}Son métier${NBSP}» dit à quel point le lot ressemble aux marchés qu'elle a gagnés, ce n'est pas une chance de gagner. «${NBSP}Si elle répond${NBSP}» est une moyenne${NBSP}: 1 divisé par le nombre d'offres attendu.`,
+      empty: "Aucun lot ouvert aujourd'hui ne ressemble assez aux marchés qu'elle gagne. La liste change chaque nuit.",
       lotUnique: 'Lot unique',
     },
-    families: { text: 'Intitulés proches', buyer: 'Acheteur', local: 'Département et métier', profile: 'Profil' } as Record<DriverFamily, string>,
     competitors: {
       title: 'Ses principaux concurrents',
       subtitle:
@@ -200,10 +214,7 @@ export function reasonLines(r: Reasons | null): string[] {
   if (!r) return [];
   const out: string[] = [];
   const pos = (v: number | null): v is number => v != null && v > 0;
-  if (pos(r.buyer_wins)) {
-    const base = `${int(r.buyer_wins)} ${plural(r.buyer_wins, 'marché gagné', 'marchés gagnés')} chez cet acheteur`;
-    out.push(pos(r.buyer_last_year) ? `${base}, ${r.buyer_wins > 1 ? 'le dernier' : ''} en ${r.buyer_last_year}`.replace(',  en', ', en') : base);
-  }
+  if (pos(r.buyer_wins)) out.push(buyerWinsLine(r.buyer_wins, r.buyer_last_year));
   if (pos(r.dept_trade_wins)) out.push(`${int(r.dept_trade_wins)} ${plural(r.dept_trade_wins, 'marché', 'marchés')} de ce métier dans le département`);
   if (pos(r.similar_wins)) out.push(`${int(r.similar_wins)} ${plural(r.similar_wins, 'marché', 'marchés')} aux intitulés proches dans le département`);
   if (pos(r.total_wins)) out.push(`${int(r.total_wins)} ${plural(r.total_wins, 'marché gagné', 'marchés gagnés')} au total`);
@@ -216,30 +227,4 @@ export function sharedBuyersLine(n: number, names: string[]): string {
   if (n === 1) return `1 acheteur en commun${NBSP}: ${names[0]}`;
   const list = names.length > 1 ? `${names[0]} et ${names[1]}` : names[0];
   return `${int(n)} acheteurs en commun, dont ${list}`;
-}
-
-// One reason per driver family, from the facts of a lot; "" when the facts say nothing (COPY.md, "Phrases").
-export function familyLine(family: DriverFamily, f: LotFacts): string {
-  const pos = (v: number | null): v is number => v != null && v > 0;
-  switch (family) {
-    case 'text':
-      return pos(f.similar_wins) ? `${int(f.similar_wins)} ${plural(f.similar_wins, 'marché', 'marchés')} aux intitulés proches dans le département` : '';
-    case 'buyer': {
-      if (!pos(f.buyer_wins)) return '';
-      const base = `${int(f.buyer_wins)} ${plural(f.buyer_wins, 'marché gagné', 'marchés gagnés')} chez cet acheteur`;
-      if (!pos(f.buyer_last_year)) return base;
-      return f.buyer_wins > 1 ? `${base}, le dernier en ${f.buyer_last_year}` : `${base}, en ${f.buyer_last_year}`;
-    }
-    case 'local':
-      if (pos(f.dept_trade_wins)) return `${int(f.dept_trade_wins)} ${plural(f.dept_trade_wins, 'marché', 'marchés')} de ce métier dans le département`;
-      if (pos(f.region_trade_wins)) return `${int(f.region_trade_wins)} ${plural(f.region_trade_wins, 'marché', 'marchés')} de ce métier dans la région`;
-      return '';
-    case 'profile': {
-      const share = pos(f.trade_share) ? `${pct(f.trade_share)}${NNBSP}% de ses marchés sont dans ce métier` : '';
-      const tot = pos(f.total_wins) ? `${int(f.total_wins)} au total` : '';
-      if (share && tot) return `${share}, ${tot}`;
-      if (share) return share;
-      return pos(f.total_wins) ? `${int(f.total_wins)} ${plural(f.total_wins, 'marché gagné', 'marchés gagnés')} au total` : '';
-    }
-  }
 }
